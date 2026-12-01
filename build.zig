@@ -1,0 +1,46 @@
+const std = @import("std");
+
+const source_files = [_][]const u8{
+    "src/common/common.c",
+    "src/common/cpu.c",
+    "src/faest/keccak.c",
+};
+
+const c_flags: []const []const u8 = &.{"-std=c99"};
+
+fn cModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    files: []const []const u8,
+    flags: []const []const u8,
+) *std.Build.Module {
+    const module = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    module.addIncludePath(b.path("src/include"));
+    module.addCSourceFiles(.{ .files = files, .flags = flags });
+    return module;
+}
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .fast });
+    const version: std.SemanticVersion = .{ .major = 0, .minor = 1, .patch = 0 };
+
+    const lib_module = cModule(b, target, optimize, &source_files, c_flags);
+    lib_module.strip = true;
+    const lib = b.addLibrary(.{
+        .name = "faest",
+        .version = version,
+        .root_module = lib_module,
+    });
+    b.installArtifact(lib);
+    b.installDirectory(.{
+        .install_dir = .header,
+        .install_subdir = "",
+        .source_dir = b.path("src/include"),
+    });
+}
