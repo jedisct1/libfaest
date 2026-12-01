@@ -1,0 +1,7 @@
+tmp/
+build/
+.zig-cache/
+zig-out/
+zig-pkg/
+.swival/
+__pycache__/
