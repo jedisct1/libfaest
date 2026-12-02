@@ -5,6 +5,8 @@ const source_files = [_][]const u8{
     "src/common/cpu.c",
     "src/common/softaes.c",
     "src/faest/keccak.c",
+    "src/faest/params.c",
+    "src/faest/tables.c",
 };
 
 const c_flags: []const []const u8 = &.{"-std=c99"};
