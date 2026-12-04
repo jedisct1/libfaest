@@ -36,6 +36,7 @@ fn cModule(
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .fast });
+    const with_benchmark = b.option(bool, "with-benchmark", "Build the benchmark") orelse false;
     const version: std.SemanticVersion = .{ .major = 0, .minor = 1, .patch = 0 };
 
     const lib_module = cModule(b, target, optimize, &source_files, c_flags);
@@ -59,4 +60,13 @@ pub fn build(b: *std.Build) void {
     });
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the tests").dependOn(&run_tests.step);
+
+    if (with_benchmark) {
+        const benchmark = b.addExecutable(.{
+            .name = "faest-benchmark",
+            .root_module = cModule(b, target, optimize, &.{"src/test/benchmark.c"}, c_flags),
+        });
+        benchmark.root_module.linkLibrary(lib);
+        b.installArtifact(benchmark);
+    }
 }
