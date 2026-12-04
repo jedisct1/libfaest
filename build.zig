@@ -51,4 +51,12 @@ pub fn build(b: *std.Build) void {
         .install_subdir = "",
         .source_dir = b.path("src/include"),
     });
+
+    // The tests call internal functions, so they build the sources instead of linking the library.
+    const tests = b.addExecutable(.{
+        .name = "faest-test",
+        .root_module = cModule(b, target, optimize, &(source_files ++ [_][]const u8{"src/test/test.c"}), c_flags),
+    });
+    const run_tests = b.addRunArtifact(tests);
+    b.step("test", "Run the tests").dependOn(&run_tests.step);
 }

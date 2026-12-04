@@ -1,0 +1,233 @@
+/* The specification's test vectors on every usable implementation, and the public API. */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../faest/sign.h"
+#include "faest.h"
+#include "vectors.h"
+
+static int failures = 0;
+
+#define CHECK(COND, ...)                                \
+    do {                                                \
+        if (!(COND)) {                                  \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__);                        \
+            printf("\n");                               \
+            failures++;                                 \
+        }                                               \
+    } while (0)
+
+static size_t
+unhex(uint8_t *out, const char *hex)
+{
+    size_t n = strlen(hex) / 2, i;
+
+    for (i = 0; i < n; i++) {
+        unsigned v;
+
+        sscanf(hex + 2 * i, "%2x", &v);
+        out[i] = (uint8_t) v;
+    }
+    return n;
+}
+
+typedef struct sha256 {
+    uint32_t h[8];
+    uint8_t  buf[64];
+    uint64_t len;
+} sha256;
+
+static uint32_t
+ror32(uint32_t x, int n)
+{
+    return (x >> n) | (x << (32 - n));
+}
+
+static void
+sha256_block(sha256 *s, const uint8_t *p)
+{
+    static const uint32_t k[64] = {
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    };
+    uint32_t w[64], a, b, c, d, e, f, g, h;
+    int      i;
+
+    for (i = 0; i < 16; i++) {
+        w[i] = (uint32_t) p[4 * i] << 24 | (uint32_t) p[4 * i + 1] << 16 |
+               (uint32_t) p[4 * i + 2] << 8 | p[4 * i + 3];
+    }
+    for (i = 16; i < 64; i++) {
+        const uint32_t s0 = ror32(w[i - 15], 7) ^ ror32(w[i - 15], 18) ^ (w[i - 15] >> 3);
+        const uint32_t s1 = ror32(w[i - 2], 17) ^ ror32(w[i - 2], 19) ^ (w[i - 2] >> 10);
+
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    a = s->h[0], b = s->h[1], c = s->h[2], d = s->h[3], e = s->h[4], f = s->h[5], g = s->h[6],
+    h = s->h[7];
+    for (i = 0; i < 64; i++) {
+        const uint32_t t1 =
+            h + (ror32(e, 6) ^ ror32(e, 11) ^ ror32(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+        const uint32_t t2 =
+            (ror32(a, 2) ^ ror32(a, 13) ^ ror32(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+
+        h = g, g = f, f = e, e = d + t1, d = c, c = b, b = a, a = t1 + t2;
+    }
+    s->h[0] += a, s->h[1] += b, s->h[2] += c, s->h[3] += d, s->h[4] += e, s->h[5] += f,
+        s->h[6] += g, s->h[7] += h;
+}
+
+static void
+sha256_init(sha256 *s)
+{
+    static const uint32_t iv[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+
+    memcpy(s->h, iv, sizeof iv);
+    s->len = 0;
+}
+
+static void
+sha256_update(sha256 *s, const uint8_t *in, size_t n)
+{
+    while (n > 0) {
+        s->buf[s->len % 64] = *in++;
+        s->len++;
+        n--;
+        if (s->len % 64 == 0) {
+            sha256_block(s, s->buf);
+        }
+    }
+}
+
+static void
+sha256_final(sha256 *s, uint8_t out[32])
+{
+    const uint64_t bits = s->len * 8;
+    uint8_t        pad  = 0x80, len[8];
+    int            i;
+
+    sha256_update(s, &pad, 1);
+    pad = 0;
+    while (s->len % 64 != 56) {
+        sha256_update(s, &pad, 1);
+    }
+    for (i = 0; i < 8; i++) {
+        len[i] = (uint8_t) (bits >> (56 - 8 * i));
+    }
+    sha256_update(s, len, 8);
+    for (i = 0; i < 8; i++) {
+        out[4 * i] = (uint8_t) (s->h[i] >> 24), out[4 * i + 1] = (uint8_t) (s->h[i] >> 16);
+        out[4 * i + 2] = (uint8_t) (s->h[i] >> 8), out[4 * i + 3] = (uint8_t) s->h[i];
+    }
+}
+
+static const faest_params *const all_params[] = {
+    &faest_params_128s,    &faest_params_128f,    &faest_params_192s,    &faest_params_192f,
+    &faest_params_256s,    &faest_params_256f,    &faest_params_em_128s, &faest_params_em_128f,
+    &faest_params_em_192s, &faest_params_em_192f, &faest_params_em_256s, &faest_params_em_256f,
+};
+
+static uint8_t sig[21000];
+
+static const faest_params *
+params_by_name(const char *name)
+{
+    unsigned i;
+
+    for (i = 0; i < sizeof all_params / sizeof all_params[0]; i++) {
+        if (strcmp(all_params[i]->name, name) == 0) {
+            return all_params[i];
+        }
+    }
+    abort();
+}
+
+static void
+sign_message(const faest_params *p, const uint8_t *sk, const uint8_t *pk, const uint8_t *m,
+             size_t mlen, const uint8_t *rho, size_t rho_len)
+{
+    faest_hash_state h;
+
+    faest_hash_init(&h, p->lambda);
+    faest_hash_update(&h, pk, p->pk_length);
+    faest_hash_update(&h, m, mlen);
+    CHECK(faest_generic_sign(p, sig, &h, sk, pk, rho, rho_len) == 0, "%s: signing failed", p->name);
+}
+
+static int
+verify_message(const faest_params *p, const uint8_t *pk, const uint8_t *m, size_t mlen)
+{
+    faest_hash_state h;
+
+    faest_hash_init(&h, p->lambda);
+    faest_hash_update(&h, pk, p->pk_length);
+    faest_hash_update(&h, m, mlen);
+    return faest_generic_verify(p, sig, &h, pk);
+}
+
+static void
+test_signature_vectors(const int fast_only)
+{
+    uint8_t  msg[256], rho[16], sk[64], pk[64], want[64], got[32];
+    size_t   mlen = unhex(msg, tv_message);
+    unsigned i;
+
+    unhex(rho, tv_rho);
+    for (i = 0; i < sizeof test_vectors / sizeof test_vectors[0]; i++) {
+        const faest_params *p = params_by_name(test_vectors[i].name);
+        sha256              s;
+
+        if (fast_only && p->name[strlen(p->name) - 1] == 's') {
+            continue;
+        }
+        unhex(sk, test_vectors[i].sk);
+        unhex(want, test_vectors[i].pk);
+        CHECK(faest_generic_pk(p, pk, sk) == 0 && memcmp(pk, want, p->pk_length) == 0,
+              "%s: public key", p->name);
+        sign_message(p, sk, pk, msg, mlen, rho, sizeof rho);
+        sha256_init(&s);
+        sha256_update(&s, sig, p->sig_length);
+        sha256_final(&s, got);
+        unhex(want, test_vectors[i].signature_sha256);
+        CHECK(memcmp(got, want, 32) == 0, "%s: signature vector", p->name);
+        CHECK(verify_message(p, pk, msg, mlen) == 0, "%s: the signature vector does not verify",
+              p->name);
+        sig[p->sig_length / 2] ^= 1;
+        CHECK(verify_message(p, pk, msg, mlen) != 0, "%s: a modified signature verifies", p->name);
+    }
+}
+
+int
+main(void)
+{
+    const faest_implementation *best = faest_current_implementation;
+    unsigned                    i;
+
+    printf("default implementation: %s\n", best->name);
+    for (i = 0; faest_implementations[i] != NULL; i++) {
+        const faest_implementation *impl = faest_implementations[i];
+
+        if (!faest_implementation_usable(impl)) {
+            continue;
+        }
+        faest_current_implementation = impl;
+        printf("signature vectors, %s%s\n", impl->name,
+               impl == &faest_soft_implementation ? " (fast sets)" : "");
+        test_signature_vectors(impl == &faest_soft_implementation);
+    }
+    faest_current_implementation = best;
+    printf("%s\n", failures == 0 ? "all tests passed" : "FAILED");
+    return failures != 0;
+}
