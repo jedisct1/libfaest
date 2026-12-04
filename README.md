@@ -27,6 +27,58 @@ Add `-DBUILD_SHARED_LIBS=On` for a shared library.
 
 You can also add the `.c` files of `src` to your own project, with `src/include` in the include path.
 
+## Usage
+
+Include `<faest.h>`.
+The library picks its implementation when it is loaded; `faest_init()` does it explicitly, and `faest_implementation_name()` tells which one it uses.
+
+```c
+#include <faest.h>
+#include <stdio.h>
+
+int main(void) {
+    uint8_t seed[faest128f_SEEDBYTES]; /* fill with a secure random generator */
+    uint8_t pk[faest128f_PUBLICKEYBYTES], sk[faest128f_SECRETKEYBYTES];
+    uint8_t sig[faest128f_SIGBYTES];
+    const uint8_t msg[] = "hello";
+
+    faest_init();
+    printf("using %s\n", faest_implementation_name());
+
+    faest128f_keypair(pk, sk, seed);
+    if (faest128f_sign(sig, msg, sizeof msg, sk, NULL) != 0) {
+        return 1;
+    }
+    if (faest128f_verify(sig, msg, sizeof msg, pk) != 0) {
+        return 1; /* invalid signature */
+    }
+    return 0;
+}
+```
+
+The last argument of `faest128f_sign()` is optional randomness (`faest128f_NOISEBYTES` bytes): with `NULL`, signatures are deterministic.
+
+For a message that comes in pieces:
+
+```c
+faest128f_state st;
+
+if (faest128f_sign_init(&st, sk) != 0) { /* the key is not valid */ }
+faest128f_sign_update(&st, part1, part1_len);
+faest128f_sign_update(&st, part2, part2_len);
+if (faest128f_sign_final(&st, sig, NULL) != 0) { /* out of memory */ }
+
+faest128f_verify_init(&st, pk);
+faest128f_verify_update(&st, part1, part1_len);
+faest128f_verify_update(&st, part2, part2_len);
+if (faest128f_verify_final(&st, sig) != 0) { /* invalid signature */ }
+```
+
+Every parameter set has the same functions, with its own prefix and sizes: see `src/include/faest128f.h` for the documentation of each one.
+
+A FAEST secret key is the input of the one-way function followed by an AES key whose two low bits must not both be set.
+Keys from `faestXXX_keypair()` are always valid; for keys that come from elsewhere, `faestXXX_sk_to_pk()`, `faestXXX_sign()` and `faestXXX_sign_init()` return -1 when they are not.
+
 ## License
 
 MIT.
