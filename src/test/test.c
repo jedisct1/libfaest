@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../faest/sign.h"
+#include "../faest/soft_aes.h"
 #include "faest.h"
 #include "vectors.h"
 
@@ -133,6 +134,64 @@ sha256_final(sha256 *s, uint8_t out[32])
     }
 }
 
+/* The random generator of the NIST test harness: AES-256 CTR_DRBG, without derivation function. */
+typedef struct drbg {
+    uint8_t key[32];
+    uint8_t v[16];
+} drbg;
+
+static void
+drbg_keystream(drbg *d, uint8_t *out, size_t n)
+{
+    uint32_t w[60];
+
+    soft_expand_key(w, d->key, 8, 4, 0);
+    while (n > 0) {
+        uint8_t blk[16];
+        size_t  m = n < 16 ? n : 16;
+        int     i;
+
+        for (i = 15; i >= 0; i--) {
+            if (++d->v[i] != 0) {
+                break;
+            }
+        }
+        memcpy(blk, d->v, 16);
+        soft_rijndael_encrypt(w, 8, 4, blk);
+        memcpy(out, blk, m);
+        out += m;
+        n -= m;
+    }
+}
+
+static void
+drbg_update(drbg *d, const uint8_t provided[48])
+{
+    uint8_t t[48];
+    int     i;
+
+    drbg_keystream(d, t, 48);
+    for (i = 0; i < 48; i++) {
+        t[i] ^= provided != NULL ? provided[i] : 0;
+    }
+    memcpy(d->key, t, 32);
+    memcpy(d->v, t + 32, 16);
+}
+
+static void
+drbg_init(drbg *d, const uint8_t seed[48])
+{
+    memset(d, 0, sizeof *d);
+    drbg_update(d, seed);
+}
+
+static void
+drbg_fill(drbg *d, uint8_t *out, size_t n)
+{
+    drbg_keystream(d, out, n);
+    drbg_update(d, NULL);
+}
+
 static const faest_params *const all_params[] = {
     &faest_params_128s,    &faest_params_128f,    &faest_params_192s,    &faest_params_192f,
     &faest_params_256s,    &faest_params_256f,    &faest_params_em_128s, &faest_params_em_128f,
@@ -209,6 +268,47 @@ test_signature_vectors(const int fast_only)
     }
 }
 
+/* The first ten entries of each known answer file. */
+static void
+test_known_answers(void)
+{
+    unsigned i, e;
+
+    for (i = 0; i < sizeof test_vectors / sizeof test_vectors[0]; i++) {
+        const faest_params *p = params_by_name(test_vectors[i].name);
+        uint8_t             entropy[48], want[32], got[32];
+        drbg                requests;
+        sha256              s;
+        unsigned            j;
+
+        for (j = 0; j < 48; j++) {
+            entropy[j] = (uint8_t) j;
+        }
+        drbg_init(&requests, entropy);
+        sha256_init(&s);
+        for (e = 0; e < 10; e++) {
+            uint8_t seed[48], msg[330], sk[64], pk[64], rho[32];
+            drbg    d;
+
+            drbg_fill(&requests, seed, 48);
+            drbg_fill(&requests, msg, 33 * (e + 1));
+            drbg_init(&d, seed);
+            /* Same draw order as the files: the key until it is valid, then the input block, then rho. */
+            do {
+                drbg_fill(&d, sk + p->owf_input_length, p->lambda_bytes);
+            } while ((sk[p->owf_input_length] & 3) == 3);
+            drbg_fill(&d, sk, p->owf_input_length);
+            drbg_fill(&d, rho, p->lambda_bytes);
+            CHECK(faest_generic_pk(p, pk, sk) == 0, "%s: key", p->name);
+            sign_message(p, sk, pk, msg, 33 * (e + 1), rho, p->lambda_bytes);
+            sha256_update(&s, sig, p->sig_length);
+        }
+        sha256_final(&s, got);
+        unhex(want, test_vectors[i].kat_sha256);
+        CHECK(memcmp(got, want, 32) == 0, "%s: known answers", p->name);
+    }
+}
+
 int
 main(void)
 {
@@ -228,6 +328,8 @@ main(void)
         test_signature_vectors(impl == &faest_soft_implementation);
     }
     faest_current_implementation = best;
+    printf("known answers, %s\n", best->name);
+    test_known_answers();
     printf("%s\n", failures == 0 ? "all tests passed" : "FAILED");
     return failures != 0;
 }
