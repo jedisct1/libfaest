@@ -12,6 +12,7 @@ const source_files = [_][]const u8{
     "src/faest/sign.c",
     "src/faest/soft.c",
     "src/faest/tables.c",
+    "src/faest/vaes_avx2.c",
     "src/faest/vole_common.c",
 };
 
