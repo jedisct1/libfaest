@@ -63,6 +63,22 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the tests").dependOn(&run_tests.step);
 
+    // Baseline CPU, since valgrind can't run AVX-512.
+    const ct_flags: []const []const u8 = &.{ "-std=c99", "-DFAEST_CTGRIND", "-DFAEST_POISON_WORK" };
+    const ct = b.addExecutable(.{
+        .name = "faest-ct",
+        .root_module = cModule(
+            b,
+            b.resolveTargetQuery(.{ .cpu_model = .baseline }),
+            optimize,
+            &(source_files ++ [_][]const u8{"src/test/ct.c"}),
+            ct_flags,
+        ),
+    });
+    const run_ct = b.addSystemCommand(&.{ "valgrind", "-q", "--error-exitcode=1", "--track-origins=yes" });
+    run_ct.addArtifactArg(ct);
+    b.step("ctgrind", "Check under valgrind that no branch or address depends on secrets").dependOn(&run_ct.step);
+
     if (with_benchmark) {
         const benchmark = b.addExecutable(.{
             .name = "faest-benchmark",
