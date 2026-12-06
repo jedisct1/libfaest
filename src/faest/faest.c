@@ -6,6 +6,9 @@
 const faest_implementation *faest_current_implementation = &faest_soft_implementation;
 
 const faest_implementation *const faest_implementations[] = {
+#ifdef FAEST_X86_IMPLEMENTATIONS
+    &faest_aesni_implementation,
+#endif
     &faest_soft_implementation,
     NULL,
 };
@@ -13,6 +16,14 @@ const faest_implementation *const faest_implementations[] = {
 int
 faest_implementation_usable(const faest_implementation *impl)
 {
+#ifdef FAEST_X86_IMPLEMENTATIONS
+    const int x86 = faest_runtime_has_aesni() && faest_runtime_has_pclmul() &&
+                    faest_runtime_has_bmi2() && faest_runtime_has_popcnt();
+
+    if (impl == &faest_aesni_implementation) {
+        return x86 && faest_runtime_has_avx2();
+    }
+#endif
     return impl == &faest_soft_implementation;
 }
 
