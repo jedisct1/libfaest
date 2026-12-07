@@ -309,6 +309,51 @@ test_known_answers(void)
     }
 }
 
+/* Every parameter set gets the same API from one macro, so one set is enough. */
+static void
+test_api(void)
+{
+    static uint8_t  sig1[faest128f_SIGBYTES], sig2[faest128f_SIGBYTES];
+    uint8_t         seed[32] = { 1, 2, 3 }, noise[32] = { 9 };
+    uint8_t         pk[64], sk[64], pk2[64], sk2[64];
+    const uint8_t   msg[] = "a message, in several pieces";
+    faest128f_state st;
+
+    CHECK(faest128f_keypair(pk, sk, seed) == 0, "keypair");
+    CHECK(faest128f_keypair(pk2, sk2, seed) == 0 &&
+              memcmp(pk, pk2, faest128f_PUBLICKEYBYTES) == 0 &&
+              memcmp(sk, sk2, faest128f_SECRETKEYBYTES) == 0,
+          "key pairs are not deterministic");
+    CHECK(faest128f_sk_to_pk(pk2, sk) == 0 && memcmp(pk, pk2, faest128f_PUBLICKEYBYTES) == 0,
+          "sk_to_pk");
+    CHECK(faest128f_sign(sig1, msg, sizeof msg, sk, NULL) == 0, "sign");
+    CHECK(faest128f_verify(sig1, msg, sizeof msg, pk) == 0, "verify");
+    CHECK(faest128f_verify(sig1, msg, sizeof msg - 1, pk) != 0,
+          "a signature verifies for another message");
+    CHECK(faest128f_sign(sig2, msg, sizeof msg, sk, NULL) == 0 &&
+              memcmp(sig1, sig2, sizeof sig1) == 0,
+          "signatures without noise are not deterministic");
+    CHECK(faest128f_sign(sig2, msg, sizeof msg, sk, noise) == 0 &&
+              memcmp(sig1, sig2, sizeof sig1) != 0,
+          "the noise changes nothing");
+    CHECK(faest128f_verify(sig2, msg, sizeof msg, pk) == 0, "hedged signature");
+
+    CHECK(faest128f_sign_init(&st, sk) == 0, "sign_init");
+    faest128f_sign_update(&st, msg, 5);
+    faest128f_sign_update(&st, msg + 5, sizeof msg - 5);
+    CHECK(faest128f_sign_final(&st, sig2, NULL) == 0 && memcmp(sig1, sig2, sizeof sig1) == 0,
+          "streaming signature");
+    faest128f_verify_init(&st, pk);
+    faest128f_verify_update(&st, msg, 7);
+    faest128f_verify_update(&st, msg + 7, sizeof msg - 7);
+    CHECK(faest128f_verify_final(&st, sig1) == 0, "streaming verification");
+
+    memcpy(sk2, sk, faest128f_SECRETKEYBYTES);
+    sk2[16] |= 3;
+    CHECK(faest128f_sk_to_pk(pk2, sk2) != 0, "a key with its two low bits set is accepted");
+    CHECK(faest128f_sign(sig2, msg, sizeof msg, sk2, NULL) != 0, "signing with an invalid key");
+}
+
 int
 main(void)
 {
@@ -330,6 +375,8 @@ main(void)
     faest_current_implementation = best;
     printf("known answers, %s\n", best->name);
     test_known_answers();
+    printf("public API\n");
+    test_api();
     printf("%s\n", failures == 0 ? "all tests passed" : "FAILED");
     return failures != 0;
 }
