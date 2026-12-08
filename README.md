@@ -13,6 +13,7 @@ zig build -Drelease
 ```
 
 The library and the headers go to `zig-out`.
+Add `-Dlinkage=dynamic` for a shared library.
 `zig build test -Drelease` runs the tests.
 
 With CMake:

@@ -40,6 +40,7 @@ fn cModule(
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .fast });
+    const linkage = b.option(std.builtin.LinkMode, "linkage", "Link mode") orelse .static;
     const with_benchmark = b.option(bool, "with-benchmark", "Build the benchmark") orelse false;
     const version: std.SemanticVersion = .{ .major = 0, .minor = 1, .patch = 0 };
 
@@ -48,6 +49,7 @@ pub fn build(b: *std.Build) void {
     const lib = b.addLibrary(.{
         .name = "faest",
         .version = version,
+        .linkage = linkage,
         .root_module = lib_module,
     });
     b.installArtifact(lib);
