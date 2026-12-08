@@ -5,6 +5,7 @@ const source_files = [_][]const u8{
     "src/common/cpu.c",
     "src/common/softaes.c",
     "src/faest/aesni.c",
+    "src/faest/aesni_avx512.c",
     "src/faest/avx512.c",
     "src/faest/bavc.c",
     "src/faest/faest.c",
