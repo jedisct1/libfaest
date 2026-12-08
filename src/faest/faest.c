@@ -7,20 +7,27 @@ const faest_implementation *faest_current_implementation = &faest_soft_implement
 
 const faest_implementation *const faest_implementations[] = {
 #ifdef FAEST_X86_IMPLEMENTATIONS
-    &faest_vaes_avx2_implementation,
+    &faest_avx512_implementation, &faest_vaes_avx2_implementation,
     &faest_aesni_implementation,
 #endif
-    &faest_soft_implementation,
-    NULL,
+    &faest_soft_implementation,   NULL,
 };
 
 int
 faest_implementation_usable(const faest_implementation *impl)
 {
 #ifdef FAEST_X86_IMPLEMENTATIONS
-    const int x86 = faest_runtime_has_aesni() && faest_runtime_has_pclmul() &&
-                    faest_runtime_has_bmi2() && faest_runtime_has_popcnt();
+    /* cpu.c only reports AVX-512 along with AVX2, so the AVX-512 implementations don't check AVX2. */
+    const int x86    = faest_runtime_has_aesni() && faest_runtime_has_pclmul() &&
+                       faest_runtime_has_bmi2() && faest_runtime_has_popcnt();
+    const int avx512 = faest_runtime_has_avx512f() && faest_runtime_has_avx512bw() &&
+                       faest_runtime_has_avx512dq() && faest_runtime_has_avx512vl();
 
+    if (impl == &faest_avx512_implementation) {
+        return x86 && avx512 && faest_runtime_has_avx512vbmi() && faest_runtime_has_avx512vbmi2() &&
+               faest_runtime_has_vaes() && faest_runtime_has_vpclmulqdq() &&
+               faest_runtime_has_gfni();
+    }
     if (impl == &faest_vaes_avx2_implementation) {
         return x86 && faest_runtime_has_avx2() && faest_runtime_has_vaes() &&
                faest_runtime_has_vpclmulqdq();
