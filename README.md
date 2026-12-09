@@ -80,6 +80,19 @@ Every parameter set has the same functions, with its own prefix and sizes: see `
 A FAEST secret key is the input of the one-way function followed by an AES key whose two low bits must not both be set.
 Keys from `faestXXX_keypair()` are always valid; for keys that come from elsewhere, `faestXXX_sk_to_pk()`, `faestXXX_sign()` and `faestXXX_sign_init()` return -1 when they are not.
 
+## Security
+
+Key generation and signing run in constant time on every implementation: no branch or memory address depends on secret data.
+AES runs on the CPU's instructions or on a bitsliced circuit, and secret bits select values through masks.
+`zig build ctgrind` checks this with valgrind.
+
+Verification only handles public data, so the portable implementation uses a faster table-based AES there.
+
+The secret parts of the memory used for signing are wiped before the functions return.
+Public data is not wiped.
+
+Signing and verifying allocate a work area of 0.25 to 0.75 MB, and use up to about 100 KB of stack, so threads that sign need stacks of at least 256 KB.
+
 ## License
 
 MIT.
