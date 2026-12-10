@@ -10,6 +10,9 @@ const faest_implementation *const faest_implementations[] = {
     &faest_avx512_implementation,       &faest_vaes_avx2_implementation,
     &faest_aesni_avx512_implementation, &faest_aesni_implementation,
 #endif
+#ifdef FAEST_ARM_IMPLEMENTATIONS
+    &faest_neon_sha3_implementation,    &faest_neon_aes_implementation,
+#endif
     &faest_soft_implementation,         NULL,
 };
 
@@ -37,6 +40,15 @@ faest_implementation_usable(const faest_implementation *impl)
     }
     if (impl == &faest_aesni_implementation) {
         return x86 && faest_runtime_has_avx2();
+    }
+#endif
+#ifdef FAEST_ARM_IMPLEMENTATIONS
+    if (impl == &faest_neon_sha3_implementation) {
+        return faest_runtime_has_neon_aes() && faest_runtime_has_neon_pmull() &&
+               faest_runtime_has_neon_sha3();
+    }
+    if (impl == &faest_neon_aes_implementation) {
+        return faest_runtime_has_neon_aes() && faest_runtime_has_neon_pmull();
     }
 #endif
     return impl == &faest_soft_implementation;

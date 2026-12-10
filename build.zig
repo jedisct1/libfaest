@@ -10,6 +10,8 @@ const source_files = [_][]const u8{
     "src/faest/bavc.c",
     "src/faest/faest.c",
     "src/faest/keccak.c",
+    "src/faest/neon_aes.c",
+    "src/faest/neon_sha3.c",
     "src/faest/params.c",
     "src/faest/sign.c",
     "src/faest/soft.c",
