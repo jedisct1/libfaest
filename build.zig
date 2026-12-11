@@ -44,7 +44,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .fast });
     const linkage = b.option(std.builtin.LinkMode, "linkage", "Link mode") orelse .static;
     const with_benchmark = b.option(bool, "with-benchmark", "Build the benchmark") orelse false;
-    const version: std.SemanticVersion = .{ .major = 0, .minor = 1, .patch = 0 };
+    const version = std.SemanticVersion.parse(@import("build.zig.zon").version) catch unreachable;
 
     const lib_module = cModule(b, target, optimize, &source_files, c_flags);
     lib_module.strip = true;
