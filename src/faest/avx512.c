@@ -244,6 +244,7 @@ fold_finish(const uint8_t *acc, V out[4])
     out[3] = V_XOR3(a3[0], a3[1], V_XOR(a3[2], a3[3]));
 }
 
+#    define FAEST_KECCAK_AVX512_ASM
 #    include "fast/x86_keccak_avx512.h"
 
 #    define RIJ_PERMUTE(ST, PERM) _mm256_permutexvar_epi8((PERM), (ST))

@@ -1,5 +1,7 @@
 /* Keccak on eight states with AVX-512, one per 64-bit lane. */
 
+#include "../../common/cpu.h"
+
 typedef struct keccak_avx512_ctx {
     const uint64_t *vblk;
     uint64_t        n;
@@ -11,6 +13,10 @@ typedef struct keccak_avx512_ctx {
 typedef void (*keccak_avx512_impl)(keccak_avx512_ctx *ctx);
 
 #include "keccak_x8_avx512.h"
+/* Generated assembly for AMD cores, scheduled for Zen 4, where it is about 25% faster than the intrinsics. */
+#ifdef FAEST_KECCAK_AVX512_ASM
+#    include "keccak_x8_avx512_asm.h"
+#endif
 
 #define KECCAK_LANES             8
 #define HAVE_KECCAK_LANES_ABSORB 1
@@ -20,6 +26,11 @@ typedef void (*keccak_avx512_impl)(keccak_avx512_ctx *ctx);
 static keccak_avx512_impl
 keccak_avx512_absorb_impl(const unsigned rate_words)
 {
+#ifdef FAEST_KECCAK_AVX512_ASM
+    if (faest_runtime_is_amd()) {
+        return rate_words == 21 ? keccak_x8_asm_absorb_21 : keccak_x8_asm_absorb_17;
+    }
+#endif
     return rate_words == 21 ? keccak_x8_absorb_21 : keccak_x8_absorb_17;
 }
 
@@ -27,6 +38,11 @@ keccak_avx512_absorb_impl(const unsigned rate_words)
 static keccak_avx512_impl
 keccak_avx512_once_impl(const unsigned rate_words)
 {
+#ifdef FAEST_KECCAK_AVX512_ASM
+    if (faest_runtime_is_amd()) {
+        return rate_words == 21 ? keccak_x8_asm_once_21 : keccak_x8_asm_once_17;
+    }
+#endif
     return rate_words == 21 ? keccak_x8_once_21 : keccak_x8_once_17;
 }
 
