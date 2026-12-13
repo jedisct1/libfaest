@@ -4,6 +4,26 @@ A fast C implementation of [FAEST](https://faest.info) 3.0, the post-quantum sig
 
 It supports all the parameter sets, picks the fastest code for the CPU at runtime, and has a small API in the style of [libaegis](https://github.com/aegis-aead/libaegis).
 
+## Parameter sets
+
+Sizes are in bytes.
+The `s` variants have smaller signatures, the `f` variants sign and verify faster, and the `em` variants (Even-Mansour) are faster still, with smaller signatures.
+
+| Variant | NIST level | Public key | Secret key | Signature |
+| --- | --- | --- | --- | --- |
+| `faest128s` | 1 | 32 | 32 | 4066 |
+| `faest128f` | 1 | 32 | 32 | 5170 |
+| `faest192s` | 3 | 48 | 40 | 9410 |
+| `faest192f` | 3 | 48 | 40 | 11738 |
+| `faest256s` | 5 | 48 | 48 | 16626 |
+| `faest256f` | 5 | 48 | 48 | 20856 |
+| `faestem128s` | 1 | 32 | 32 | 3466 |
+| `faestem128f` | 1 | 32 | 32 | 4170 |
+| `faestem192s` | 3 | 48 | 48 | 7874 |
+| `faestem192f` | 3 | 48 | 48 | 9818 |
+| `faestem256s` | 5 | 64 | 64 | 14554 |
+| `faestem256f` | 5 | 64 | 64 | 18084 |
+
 ## Building
 
 With Zig:
