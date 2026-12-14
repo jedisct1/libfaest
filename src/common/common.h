@@ -63,7 +63,7 @@
 #endif
 
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE__)
-/* Unoptimized builds give every inlined local its own stack slot: forced inlining would need over 100 MB of stack. */
+/* Avoids huge stack frames. */
 #    define FAEST_ALWAYS_INLINE inline
 #    define FAEST_NOINLINE      __attribute__((noinline))
 #elif defined(__GNUC__) || defined(__clang__)
@@ -133,7 +133,7 @@ rotl64(const uint64_t x, const int b)
 
 #define ROUND64(X) (((X) + 63) & ~(size_t) 63)
 
-/* Hides a value from the optimizer, so a mask built from a secret bit doesn't become a branch. */
+/* Keeps secret masks from turning into branches. */
 #if defined(__GNUC__) || defined(__clang__)
 #    define VALUE_BARRIER_U64(X)     \
         __extension__({              \
@@ -145,7 +145,6 @@ rotl64(const uint64_t x, const int b)
 #    define VALUE_BARRIER_U64(X) (X)
 #endif
 
-/* For the valgrind constant-time test: marks a value derived from secrets as public. */
 #ifdef FAEST_CTGRIND
 #    include <valgrind/memcheck.h>
 #    define FAEST_CT_DECLASSIFY(P, N) ((void) VALGRIND_MAKE_MEM_DEFINED((P), (N)))

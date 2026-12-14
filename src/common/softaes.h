@@ -21,7 +21,6 @@ typedef struct SoftAesBlock {
 SoftAesBlock softaes_block_encrypt(const SoftAesBlock block, const SoftAesBlock rk);
 SoftAesBlock softaes_block_encryptlast(const SoftAesBlock block, const SoftAesBlock rk);
 
-/* Table-based and not constant-time: only for public blocks and keys. */
 SoftAesBlock softaes_encrypt_vartime(SoftAesBlock block, const SoftAesBlock *rk,
                                      unsigned int rounds);
 uint32_t     softaes_sub_word_vartime(uint32_t w);

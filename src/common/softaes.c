@@ -6,10 +6,7 @@
 #include "common.h"
 #include "softaes.h"
 
-/*
- * Constant-time, bitsliced AES rounds (SRM-1R): eight 32-bit planes, plane 0 holding the top bit of every byte, with row r in byte r and column c in bit c.
- * The helpers are always inlined, or gcc makes the rounds up to 40% slower.
- */
+/* Constant-time bitsliced rounds; forced inlining measured faster. */
 
 static inline uint32_t
 srm1r_ror32(uint32_t x, unsigned int n)
@@ -26,7 +23,6 @@ srm1r_swap_move(uint32_t *a, uint32_t *b, uint32_t mask, unsigned int shift)
     *a ^= t << shift;
 }
 
-/* Its own inverse: word k gets bit k of every byte in its low nibbles, and bit k + 4 in its high nibbles. */
 static inline void
 srm1r_transpose(uint32_t w[4])
 {
@@ -56,7 +52,6 @@ srm1r_pack(uint32_t planes[8], const SoftAesBlock block)
 {
     uint32_t w[4];
 
-    /* ShiftRows is folded into the packing. */
     w[0] = (block.w0 & 0x000000ff) | (block.w1 & 0x0000ff00) | (block.w2 & 0x00ff0000) |
            (block.w3 & 0xff000000);
     w[1] = (block.w1 & 0x000000ff) | (block.w2 & 0x0000ff00) | (block.w3 & 0x00ff0000) |
@@ -190,7 +185,6 @@ srm1r_subbytes(uint32_t planes[8])
     planes[7]          = ~(a16 ^ r11);
 }
 
-/* Rotating a plane right by 8 bits lines every row up with the next one. */
 static FAEST_ALWAYS_INLINE void
 srm1r_mix_columns(uint32_t planes[8])
 {
@@ -268,10 +262,7 @@ softaes_block_encryptlast(const SoftAesBlock block, const SoftAesBlock rk)
     return out;
 }
 
-/*
- * T-tables: fast, but their timing leaks through the cache, so only for public blocks and keys.
- * Entry x of softaes_t0 holds 2 S(x), S(x), S(x), 3 S(x) from the low byte up.
- */
+/* T-tables leak through the cache: public data only. */
 static const uint32_t softaes_t0[256] = {
     0xa56363c6, 0x847c7cf8, 0x997777ee, 0x8d7b7bf6, 0x0df2f2ff, 0xbd6b6bd6, 0xb16f6fde, 0x54c5c591,
     0x50303060, 0x03010102, 0xa96767ce, 0x7d2b2b56, 0x19fefee7, 0x62d7d7b5, 0xe6abab4d, 0x9a7676ec,

@@ -72,7 +72,7 @@ static CPUFeatures _cpu_features;
 #define XCR0_ZMM_HI256 0x00000040
 #define XCR0_HI16_ZMM  0x00000080
 
-/* Our own copies, so an old auxv header doesn't turn features off. */
+/* Old auxv headers may lack these. */
 #define FAEST_AARCH64_HWCAP_AES   (1L << 3)
 #define FAEST_AARCH64_HWCAP_PMULL (1L << 4)
 #define FAEST_AARCH64_HWCAP_SHA3  (1L << 17)
@@ -126,7 +126,6 @@ _runtime_arm_cpu_features(CPUFeatures *const cpu_features)
     cpu_features->has_neon_aes = _have_hwcap(AT_HWCAP, FAEST_AARCH64_HWCAP_AES);
 #endif
 
-    /* Both NEON implementations need AES. */
     if (cpu_features->has_neon_aes == 0) {
         return 0;
     }
@@ -134,7 +133,7 @@ _runtime_arm_cpu_features(CPUFeatures *const cpu_features)
 #if __ARM_FEATURE_CRYPTO || __ARM_FEATURE_AES
     cpu_features->has_neon_pmull = 1;
 #elif defined(_M_ARM64) && defined(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE)
-    /* On Windows, the crypto extensions flag covers PMULL too. */
+    /* This flag covers PMULL too. */
     cpu_features->has_neon_pmull =
         IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE);
 #elif defined(__APPLE__) && defined(CPU_TYPE_ARM64) && defined(CPU_SUBTYPE_ARM64E)
@@ -143,10 +142,10 @@ _runtime_arm_cpu_features(CPUFeatures *const cpu_features)
     cpu_features->has_neon_pmull = _have_hwcap(AT_HWCAP, FAEST_AARCH64_HWCAP_PMULL);
 #endif
 
-    /* Windows can't detect FEAT_SHA3, but FEAT_SVE_AES requires it. */
 #if __ARM_FEATURE_SHA3
     cpu_features->has_neon_sha3 = 1;
 #elif defined(_M_ARM64) && defined(PF_ARM_SVE_AES_INSTRUCTIONS_AVAILABLE)
+    /* No SHA3 flag on Windows, but SVE AES implies it. */
     cpu_features->has_neon_sha3 = IsProcessorFeaturePresent(PF_ARM_SVE_AES_INSTRUCTIONS_AVAILABLE);
 #elif defined(__APPLE__) && defined(CPU_TYPE_ARM64) && defined(CPU_SUBTYPE_ARM64E)
     cpu_features->has_neon_sha3 = _have_arm_feature("hw.optional.arm.FEAT_SHA3");
@@ -161,7 +160,7 @@ static void
 _cpuid(unsigned int cpu_info[4U], const unsigned int cpu_info_type)
 {
 #if defined(_MSC_VER) && defined(_M_X64) && \
-    !defined(__cpuid) /* Outside MSVC, __cpuid can be an incompatible macro. */
+    !defined(__cpuid) /* Outside MSVC, __cpuid may be another macro. */
     __cpuid((int *) cpu_info, cpu_info_type);
 #elif defined(HAVE_CPUID)
     __asm__ __volatile__("xchgq %%rbx, %q1; cpuid; xchgq %%rbx, %q1"
@@ -185,7 +184,6 @@ _runtime_intel_cpu_features(CPUFeatures *const cpu_features)
     if (cpu_info[0] == 0U) {
         return -1; /* LCOV_EXCL_LINE */
     }
-    /* "AuthenticAMD", spread over EBX, EDX and ECX. */
     cpu_features->is_amd =
         cpu_info[1] == 0x68747541 && cpu_info[3] == 0x69746e65 && cpu_info[2] == 0x444d4163;
     _cpuid(cpu_info, 0x00000001);
@@ -195,10 +193,7 @@ _runtime_intel_cpu_features(CPUFeatures *const cpu_features)
 #if defined(_MSC_VER) && defined(_XCR_XFEATURE_ENABLED_MASK) && _MSC_FULL_VER >= 160040219
         xcr0 = (uint32_t) _xgetbv(0);
 #elif defined(HAVE_AVX_ASM)
-        __asm__ __volatile__(".byte 0x0f, 0x01, 0xd0" /* XGETBV */
-                             : "=a"(xcr0)
-                             : "c"((uint32_t) 0U)
-                             : "%edx");
+        __asm__ __volatile__(".byte 0x0f, 0x01, 0xd0" : "=a"(xcr0) : "c"((uint32_t) 0U) : "%edx");
 #endif
         if ((xcr0 & (XCR0_SSE | XCR0_AVX)) == (XCR0_SSE | XCR0_AVX)) {
             cpu_features->has_avx = 1;
