@@ -124,6 +124,29 @@ typedef struct stream_state {
     uint8_t          pk[64];
 } stream_state;
 
+typedef void (*hash_init_fn)(faest_hash_state *h, unsigned lambda);
+
+static int
+stream_sign_init(stream_state *st, const faest_params *p, const uint8_t *sk, hash_init_fn hash_init)
+{
+    if (faest_generic_pk(p, st->pk, sk) != 0) {
+        return -1;
+    }
+    memcpy(st->sk, sk, p->sk_length);
+    hash_init(&st->h, p->lambda);
+    faest_hash_update(&st->h, st->pk, p->pk_length);
+    return 0;
+}
+
+static void
+stream_verify_init(stream_state *st, const faest_params *p, const uint8_t *pk,
+                   hash_init_fn hash_init)
+{
+    memcpy(st->pk, pk, p->pk_length);
+    hash_init(&st->h, p->lambda);
+    faest_hash_update(&st->h, pk, p->pk_length);
+}
+
 #define FAEST_API(N, P)                                                                       \
     size_t N##_secretkeybytes(void)                                                           \
     {                                                                                         \
@@ -150,13 +173,13 @@ typedef struct stream_state {
         stream_state *st = (stream_state *) (void *) st_->opaque;                             \
                                                                                               \
         COMPILER_ASSERT(sizeof(stream_state) <= sizeof st_->opaque);                          \
-        if (faest_generic_pk(&(P), st->pk, sk) != 0) {                                        \
-            return -1;                                                                        \
-        }                                                                                     \
-        memcpy(st->sk, sk, N##_SECRETKEYBYTES);                                               \
-        faest_hash_init(&st->h, (P).lambda);                                                  \
-        faest_hash_update(&st->h, st->pk, N##_PUBLICKEYBYTES);                                \
-        return 0;                                                                             \
+        return stream_sign_init(st, &(P), sk, faest_hash_init);                               \
+    }                                                                                         \
+    int N##_sign_init_turboshake(N##_state *st_, const uint8_t *sk)                           \
+    {                                                                                         \
+        stream_state *st = (stream_state *) (void *) st_->opaque;                             \
+                                                                                              \
+        return stream_sign_init(st, &(P), sk, faest_hash_init_turboshake);                    \
     }                                                                                         \
     void N##_sign_update(N##_state *st_, const uint8_t *m, size_t mlen)                       \
     {                                                                                         \
@@ -186,13 +209,28 @@ typedef struct stream_state {
         N##_sign_update(&st, m, mlen);                                                        \
         return N##_sign_final(&st, sig, noise);                                               \
     }                                                                                         \
+    int N##_sign_turboshake(                                                                  \
+        uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *sk, const uint8_t *noise) \
+    {                                                                                         \
+        N##_state st;                                                                         \
+                                                                                              \
+        if (N##_sign_init_turboshake(&st, sk) != 0) {                                         \
+            return -1;                                                                        \
+        }                                                                                     \
+        N##_sign_update(&st, m, mlen);                                                        \
+        return N##_sign_final(&st, sig, noise);                                               \
+    }                                                                                         \
     void N##_verify_init(N##_state *st_, const uint8_t *pk)                                   \
     {                                                                                         \
         stream_state *st = (stream_state *) (void *) st_->opaque;                             \
                                                                                               \
-        memcpy(st->pk, pk, N##_PUBLICKEYBYTES);                                               \
-        faest_hash_init(&st->h, (P).lambda);                                                  \
-        faest_hash_update(&st->h, pk, N##_PUBLICKEYBYTES);                                    \
+        stream_verify_init(st, &(P), pk, faest_hash_init);                                    \
+    }                                                                                         \
+    void N##_verify_init_turboshake(N##_state *st_, const uint8_t *pk)                        \
+    {                                                                                         \
+        stream_state *st = (stream_state *) (void *) st_->opaque;                             \
+                                                                                              \
+        stream_verify_init(st, &(P), pk, faest_hash_init_turboshake);                         \
     }                                                                                         \
     void N##_verify_update(N##_state *st_, const uint8_t *m, size_t mlen)                     \
     {                                                                                         \
@@ -211,6 +249,15 @@ typedef struct stream_state {
         N##_state st;                                                                         \
                                                                                               \
         N##_verify_init(&st, pk);                                                             \
+        N##_verify_update(&st, m, mlen);                                                      \
+        return N##_verify_final(&st, sig);                                                    \
+    }                                                                                         \
+    int N##_verify_turboshake(                                                                \
+        const uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *pk)                 \
+    {                                                                                         \
+        N##_state st;                                                                         \
+                                                                                              \
+        N##_verify_init_turboshake(&st, pk);                                                  \
         N##_verify_update(&st, m, mlen);                                                      \
         return N##_verify_final(&st, sig);                                                    \
     }

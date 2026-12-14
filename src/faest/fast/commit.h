@@ -20,11 +20,13 @@ fast_commit_impl(const unsigned lambda, const faest_params *p, const uint8_t *ro
     const unsigned stride    = vole_row_stride(p);
     const unsigned ell_bytes = p->ell_bytes;
     unsigned       i, b;
-    uint8_t        u_hi_all[16];
-    uint64_t       residues[FAEST_N_MASK][4];
     uint64_t       gate_bits[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)];
-    uint64_t       gate_tags[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)];
-    uint16_t       h0[FAEST_MAX_N_MULT], h1[FAEST_MAX_N_MULT];
+    struct {
+        uint8_t  u_hi_all[16];
+        uint64_t residues[FAEST_N_MASK][4];
+        uint64_t gate_tags[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)];
+        uint16_t h0[FAEST_MAX_N_MULT], h1[FAEST_MAX_N_MULT];
+    } masks;
     const uint32_t mask_tweak = VOLE_TWEAK - 1;
 
     vole_pass(lambda, wk, p, iv, root, NULL, NULL, out->hcom);
@@ -40,16 +42,17 @@ fast_commit_impl(const unsigned lambda, const faest_params *p, const uint8_t *ro
             ci[b] = u0[b] ^ ui[b];
         }
     }
-    fast_prg_many_impl(lambda, &root, &mask_tweak, 1, iv, u_hi_all, sizeof u_hi_all,
+    fast_prg_many_impl(lambda, &root, &mask_tweak, 1, iv, masks.u_hi_all, sizeof masks.u_hi_all,
                        (FAEST_N_MASK * p->w_grind + 7) / 8);
-    faest_masks_u_bar(lambda, p, wk->u, stride, u_hi_all, out->u_bar);
-    faest_tree_residues(p, wk->columns, stride, residues);
+    faest_masks_u_bar(lambda, p, wk->u, stride, masks.u_hi_all, out->u_bar);
+    faest_tree_residues(p, wk->columns, stride, masks.residues);
     fast_gate_inputs(lambda, p, out->u_bar, gate_bits);
     fast_planes(p, wk, stride);
-    fast_gate_hashes(lambda, p, iv, wk, stride, wk->u, h0, h1);
-    faest_gate_tags(p, h0, h1, gate_bits, gate_tags, c_mult);
-    fast_masks_tags(lambda, p, residues, gate_tags, out->v_bar);
+    fast_gate_hashes(lambda, p, iv, wk, stride, wk->u, masks.h0, masks.h1);
+    faest_gate_tags(p, masks.h0, masks.h1, gate_bits, masks.gate_tags, c_mult);
+    fast_masks_tags(lambda, p, masks.residues, masks.gate_tags, out->v_bar);
     fast_lift(lambda, p, wk, stride, out->v);
+    faest_memzero(&masks, sizeof masks);
 }
 
 static FAEST_ALWAYS_INLINE void

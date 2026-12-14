@@ -437,11 +437,13 @@ soft_commit(const faest_params *p, const uint8_t *root, const uint8_t iv[16], ui
 {
     soft_vole_work *wk = work;
     unsigned        i, b;
-    uint8_t         u_hi_all[16];
-    uint64_t        residues[FAEST_N_MASK][4];
     uint64_t        gate_bits[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)];
-    uint64_t        gate_tags[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)];
-    uint16_t        h0[FAEST_MAX_N_MULT], h1[FAEST_MAX_N_MULT];
+    struct {
+        uint8_t  u_hi_all[16];
+        uint64_t residues[FAEST_N_MASK][4];
+        uint64_t gate_tags[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)];
+        uint16_t h0[FAEST_MAX_N_MULT], h1[FAEST_MAX_N_MULT];
+    } masks;
 
     memset(wk, 0, sizeof *wk);
     wk->tree.p       = p;
@@ -462,15 +464,17 @@ soft_commit(const faest_params *p, const uint8_t *root, const uint8_t iv[16], ui
         }
     }
 
-    prg(p->lambda, root, iv, VOLE_TWEAK - 1, u_hi_all, (FAEST_N_MASK * p->w_grind + 7) / 8, 0);
-    faest_masks_u_bar(p->lambda, p, wk->u[0], MAX_ROW, u_hi_all, out->u_bar);
+    prg(p->lambda, root, iv, VOLE_TWEAK - 1, masks.u_hi_all, (FAEST_N_MASK * p->w_grind + 7) / 8,
+        0);
+    faest_masks_u_bar(p->lambda, p, wk->u[0], MAX_ROW, masks.u_hi_all, out->u_bar);
 
-    faest_tree_residues(p, &wk->columns[0][0], MAX_ROW, residues);
+    faest_tree_residues(p, &wk->columns[0][0], MAX_ROW, masks.residues);
     faest_gate_inputs(p->lambda, p, out->u_bar, gate_bits);
-    gate_hashes(p, iv, &wk->columns[0][0], MAX_ROW, wk->u[0], h0, h1);
-    faest_gate_tags(p, h0, h1, gate_bits, gate_tags, c_mult);
-    faest_masks_tags(p, residues, gate_tags, out->v_bar);
+    gate_hashes(p, iv, &wk->columns[0][0], MAX_ROW, wk->u[0], masks.h0, masks.h1);
+    faest_gate_tags(p, masks.h0, masks.h1, gate_bits, masks.gate_tags, c_mult);
+    faest_masks_tags(p, masks.residues, masks.gate_tags, out->v_bar);
     lift_rows(p, &wk->columns[0][0], MAX_ROW, out->v, wk->lifted);
+    faest_memzero(&masks, sizeof masks);
 }
 
 static void
