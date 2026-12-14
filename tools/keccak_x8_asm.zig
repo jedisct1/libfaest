@@ -1,5 +1,3 @@
-//! The in-place AVX-512 Keccak round on eight states, for gen_keccak_avx512.zig and climb.zig.
-
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
@@ -28,10 +26,9 @@ const t1 = 31;
 
 pub const Op = struct {
     kind: Kind,
-    /// The rotation of rol; for chi, which operand of a ^ (~b & c) is in dst.
+    /// rol: the rotation. chi: which operand is in dst.
     n: u8,
     dst: u8,
-    /// The registers read, dst included when it is read.
     srcs: [3]u8,
     nsrcs: usize,
 
@@ -46,7 +43,6 @@ pub const Op = struct {
 
 pub const Round = struct {
     ops: []const Op,
-    /// For each op, the earlier ops it must stay after, false dependencies included.
     deps: []const Set,
     plan_lens: [5]usize,
 
@@ -110,11 +106,9 @@ pub const Round = struct {
         gpa.free(r.deps);
     }
 
-    /// rc is the register that points to the round constants, and escape doubles the % for inline assembly.
     pub fn emit(r: Round, w: *Writer, order: []const u8, rnd: usize, rc: []const u8, escape: bool) Writer.Error!void {
         var zmm: [32]Zmm = undefined;
         for (&zmm, 0..) |*z, l| z.* = .{ .n = @intCast(l), .escape = escape };
-        // The rounds run in place: every round moves lane (x, y) to column x, row x + 2 y.
         for (0..5) |x| for (0..5) |y| {
             var row = y;
             for (0..rnd) |_| row = (x + 2 * row) % 5;
@@ -145,7 +139,6 @@ const Zmm = struct {
     }
 };
 
-// vpternlogq immediates for a ^ (~b & c), with operand k in dst and the other two, in order, in src2 and src3.
 const chi_imm = [3]u8{ chiImm(0), chiImm(1), chiImm(2) };
 
 fn chiImm(k: usize) u8 {
@@ -167,11 +160,10 @@ const PlanOp = union(enum) {
     chi: struct { k: u8, dst: u8, srcs: [3]u8 },
 };
 
-// What registers 0-6 hold (0-4 the plane, 5-6 the temps): b0-b4 as 0-4, o0-o4 as 5-9, or empty.
+// Per register: input 0-4, output 5-9, or empty.
 const State = [7]u8;
 const empty = 10;
 
-/// Shortest list of chi and mov ops that leaves out[X] in the register that held b[X+off], using two temps.
 fn chiPlan(gpa: Allocator, off: usize) ![]PlanOp {
     const Node = struct { state: State, depth: usize, parent: usize, op: PlanOp };
     const Search = struct {

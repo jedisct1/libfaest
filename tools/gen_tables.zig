@@ -1,4 +1,3 @@
-//! Writes src/faest/tables.c, the constant tables of the CRT step of FAEST v3.0.
 //! Usage: zig run tools/gen_tables.zig -- <crt_tables.zig> <output.c>
 
 const std = @import("std");
@@ -19,10 +18,8 @@ const sets = [_]Set{
     .{ .name = "em_192f", .lambda = 192, .tau = 25, .w_grind = 8, .n_mult = 504 },
 };
 
-// F, G, W_tree and W_gate come from a search, so they are copied from crt_tables.zig.
 const Tables = struct { f: []u64, g: []u64, w_tree: []u64, w_gate: []u64 };
 
-// Polynomials over GF(2); @shlExact checks that no product overflows.
 const Poly = u256;
 
 fn words(bits: usize) usize {
@@ -101,7 +98,6 @@ fn lift(arena: Allocator, lambda: usize, tau: usize, w_grind: usize) !Lift {
     return .{ .moduli = moduli, .m_tree = m_tree, .w_crt = w_crt };
 }
 
-// 8x8 blocks for gf2p8affineqb: byte 7 - i of block (o, g) is row 8 o + i, bits 8 g to 8 g + 7.
 fn gfniBlocks(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits: usize) ![]u64 {
     const in_bytes = (in_bits + 7) / 8;
     const blocks = try arena.alloc(u64, (out_bits + 7) / 8 * in_bytes);
@@ -119,7 +115,7 @@ fn gfniBlocks(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits: u
     return blocks;
 }
 
-// The same blocks for gfni_matvec10: (8 o8 + j, g) at (o8, g, j), zero past the last output byte.
+// gfni_matvec10 loads 8 blocks at a time, hence the zero padding.
 fn gfniBlocksBy8(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits: usize) ![]u64 {
     const in_bytes = (in_bits + 7) / 8;
     const out_bytes = (out_bits + 7) / 8;
@@ -132,7 +128,6 @@ fn gfniBlocksBy8(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits
     return grouped;
 }
 
-// Byte offsets for the Four Russians lookups of linalg_generic.h, one per row o and nibble g.
 fn m4rOffsets(arena: Allocator, matrix: []const u64, rows: usize, cols: usize) ![]u16 {
     const ng = (cols + 3) / 4;
     const offsets = try arena.alloc(u16, rows * ng);

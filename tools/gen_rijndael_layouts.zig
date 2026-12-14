@@ -1,4 +1,3 @@
-//! Prints the byte permutations of wide Rijndael on the AES instructions, for src/faest/fast/rijndael_layout.h.
 //! Usage: zig run tools/gen_rijndael_layouts.zig
 
 const std = @import("std");
@@ -7,7 +6,6 @@ fn layout(nb: usize) [32]usize {
     const shifts = [4]usize{ 0, 1, if (nb == 8) 3 else 2, if (nb == 8) 4 else 3 };
     var pre: [32]usize = @splat(0);
     for (0..2) |h| for (0..4) |a| for (0..4) |r| {
-        // The AES round sends input column a, row r, to output column a - r of the same half.
         const ap = (a + 4 - r) % 4;
         if (h == 0 and ap >= nb - 4) continue;
         const col = if (h == 0) ap else nb - 4 + ap;

@@ -1,4 +1,3 @@
-//! Writes src/faest/fast/keccak_x8_avx512_asm.h, the assembly Keccak impl on 8 states, from an order found by climb.zig.
 //! Usage: zig run tools/gen_keccak_avx512.zig -- tools/keccak_x8_order.json src/faest/fast/keccak_x8_avx512_asm.h
 
 const std = @import("std");

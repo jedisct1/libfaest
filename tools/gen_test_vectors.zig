@@ -1,4 +1,3 @@
-//! Writes src/test/vectors.h from the test data of zig-faest.
 //! Usage: zig run tools/gen_test_vectors.zig -- <zig-faest directory> <output.h>
 
 const std = @import("std");
@@ -8,7 +7,7 @@ fn Captures(comptime pattern: []const u8) type {
     return [std.mem.countScalar(u8, pattern, '#') + std.mem.countScalar(u8, pattern, '*')][]const u8;
 }
 
-// A tiny pattern language: `~` is \s*, `@` is \w+, and `#` and `*` capture [0-9a-f]+ and [^"]+.
+// `~` is \s*, `@` is \w+, `#` captures [0-9a-f]+, `*` captures [^"]+.
 fn match(text: []const u8, pattern: []const u8, captures: [][]const u8) ?usize {
     var i: usize = 0;
     var n: usize = 0;

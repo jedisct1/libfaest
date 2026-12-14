@@ -1,5 +1,5 @@
-//! Hill climbing on the instruction order of the in-place AVX-512 Keccak round on eight states.
-//! Usage: zig run tools/climb.zig -- [cpu] [seconds] [seed]; clear improvements are saved to best_x8_<cpu>.json.
+//! Hill-climbs the instruction order of the AVX-512 Keccak x8 round.
+//! Usage: zig run tools/climb.zig -- [cpu] [seconds] [seed]
 
 const std = @import("std");
 const Io = std.Io;
@@ -62,7 +62,6 @@ const Bench = struct {
     h_o: []const u8,
     exe: []const u8,
 
-    /// Measures each order in TSC ticks per permutation; an order whose output differs from orders[0] gets 1e9.
     fn evaluate(b: Bench, orders: []const []const u8, times: []f64) !void {
         const io = b.io;
         const cwd = Io.Dir.cwd();

@@ -1,4 +1,3 @@
-//! Benchmarks libfaest against faest-arch-opt, the FAEST team's optimized code.
 //! Usage, from the repository root: zig run tools/compare_faest_arch_opt.zig -- [samples]
 
 const std = @import("std");
@@ -62,7 +61,6 @@ pub fn main(init: std.process.Init) !void {
     try out.flush();
 }
 
-/// Turns the raw output of faest-arch-opt's benchmark into lines like "v3::faest_em_128_f sign 409.3 us".
 pub fn extract(out: *Io.Writer, op: []const u8, raw: []const u8) !void {
     var name: []const u8 = "";
     var lines = std.mem.splitScalar(u8, raw, '\n');
@@ -70,7 +68,6 @@ pub fn extract(out: *Io.Writer, op: []const u8, raw: []const u8) !void {
         if (std.mem.startsWith(u8, line, "bench sign - v3::") or std.mem.startsWith(u8, line, "bench verify - v3::"))
             name = fields(4, line)[3];
         if (std.mem.startsWith(u8, line, "sign ") or std.mem.startsWith(u8, line, "verify ")) {
-            // The mean and its unit start the next line.
             const mean = fields(2, lines.next() orelse break);
             try out.print("{s} {s} {s} {s}\n", .{ name, op, mean[0], mean[1] });
         }
@@ -91,7 +88,6 @@ pub fn printTable(arena: Allocator, out: *Io.Writer, arch_opt: []const u8, libfa
         try record(arena, &theirs, name, f[1], us);
     }
 
-    // faestem128f sign median 186.28 us mean 190.12 us min ...: the mean is always in microseconds.
     var ours: Sets = .empty;
     lines = std.mem.tokenizeScalar(u8, libfaest, '\n');
     while (lines.next()) |line| {

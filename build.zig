@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
         .source_dir = b.path("src/include"),
     });
 
-    // The tests call internal functions, so they build the sources instead of linking the library.
+    // The tests call internal functions, so they can't link the library.
     const tests = b.addExecutable(.{
         .name = "faest-test",
         .root_module = cModule(b, target, optimize, &(source_files ++ [_][]const u8{"src/test/test.c"}), c_flags),
@@ -69,7 +69,7 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the tests").dependOn(&run_tests.step);
 
-    // Baseline CPU, since valgrind can't run AVX-512, and always optimized, since that's the code that ships.
+    // valgrind can't run AVX-512, and only optimized code ships.
     const ct_flags: []const []const u8 = &.{ "-std=c99", "-DFAEST_CTGRIND", "-DFAEST_POISON_WORK" };
     const ct = b.addExecutable(.{
         .name = "faest-ct",
