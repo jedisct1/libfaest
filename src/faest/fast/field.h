@@ -1,18 +1,14 @@
-/* GF(2^lambda) arithmetic, one element per 128-bit lane, with limbs 0 and 1 in `lo` and limbs 2 and 3 in `hi`. */
-
 typedef struct fv {
     V lo;
     V hi;
 } fv;
 
-/* Unreduced sums of products, so that they cost one reduction. */
 typedef struct fw {
-    V l0, m0, h0; /* lo * lo */
-    V l1, m1, h1; /* (lo + hi) * (lo + hi) */
-    V l2, m2, h2; /* hi * hi */
+    V l0, m0, h0;
+    V l1, m1, h1;
+    V l2, m2, h2;
 } fw;
 
-/* A multiplicand with its Karatsuba folds precomputed. */
 typedef struct fk {
     fv x;
     V  lo_f, hi_f, sum, sum_f;
@@ -110,7 +106,7 @@ fw_reduce(const unsigned lambda, const fw *acc)
 
         karatsuba_combine(acc->l0, acc->m0, acc->h0, &lo, &hi);
 #ifdef V_SHLD64
-        /* Shifts keep the reduction off the carry-less multiplier; what spills past bit 127 is folded into hi first. */
+        /* Shifts keep the reduction off the CLMUL unit. */
         {
             const V top = V_BSRL8(hi);
             const V ov  = V_XOR3(V_SRL64(top, 63), V_SRL64(top, 62), V_SRL64(top, 57));
@@ -136,13 +132,11 @@ fw_reduce(const unsigned lambda, const fw *acc)
 
         karatsuba_combine(acc->l0, acc->m0, acc->h0, &p0lo, &p0hi);
         karatsuba_combine(acc->l1, acc->m1, acc->h1, &p1lo, &p1hi);
-        /* hi is a single limb, so p2 is just l2. */
         p1lo = V_XOR3(p1lo, p0lo, acc->l2);
         p1hi = V_XOR(p1hi, p0hi);
         r0   = p0lo;
         r1   = V_XOR(p0hi, p1lo);
         r2   = V_XOR(p1hi, acc->l2);
-        /* Fold limbs 5, 4 and 3 with x^192 = x^7 + x^2 + x + 1. */
         t    = V_CLMUL_HL(r2, p);
         r1   = V_XOR(r1, t);
         t    = V_CLMUL_LL(r2, p);
@@ -165,7 +159,6 @@ fw_reduce(const unsigned lambda, const fw *acc)
         r2   = V_XOR(p1hi, p2lo);
         r3   = p2hi;
 #ifdef V_SHLD64
-        /* Same as for lambda = 128, with x^256 = x^10 + x^5 + x^2 + 1. */
         {
             const V top = V_BSRL8(r3);
             const V ov  = V_XOR3(V_SRL64(top, 62), V_SRL64(top, 59), V_SRL64(top, 54));
@@ -233,7 +226,6 @@ fv_gather(const unsigned lambda, const uint8_t *const ptrs[LANES])
     return r;
 }
 
-/* Lanes n and up are zero. */
 static FAEST_ALWAYS_INLINE fv
 fv_load_lanes_n(const unsigned lambda, const uint8_t *p, const size_t stride, const unsigned n)
 {
@@ -247,7 +239,7 @@ fv_load_lanes_n(const unsigned lambda, const uint8_t *p, const size_t stride, co
     return fv_gather(lambda, ptrs);
 }
 
-/* Broadcast to every lane; reads 32 bytes for lambda > 128. */
+/* Broadcast; reads 32 bytes for lambda > 128. */
 static FAEST_ALWAYS_INLINE fv
 fv_load(const unsigned lambda, const uint8_t *p)
 {

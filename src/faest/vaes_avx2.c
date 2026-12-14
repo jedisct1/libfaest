@@ -1,5 +1,3 @@
-/* For CPUs with VAES, VPCLMULQDQ and AVX2 but no AVX-512, two blocks per register. */
-
 #include "implementations.h"
 
 #ifdef FAEST_X86_IMPLEMENTATIONS
@@ -64,7 +62,6 @@ typedef __m256i V;
                         _mm256_and_si256(_mm256_srli_epi16((A), 8 - (N)),                  \
                                          _mm256_set1_epi8((char) (0xff >> (8 - (N))))))
 
-/* KPREV is only used on ARM, where AESE adds the key first. */
 #    define AES_START(X, K)        _mm256_xor_si256((X), (K))
 #    define AES_ROUND(X, KPREV, K) _mm256_aesenc_epi128((X), (K))
 #    define AES_LAST(X, KPREV, K)  _mm256_aesenclast_epi128((X), (K))
@@ -100,7 +97,6 @@ V_STORE_LANE_PART(uint8_t *p, V v, unsigned g, unsigned n)
     }
 }
 
-/* Lane g of x[b][q] holds block b of leaf 2q + g, and the sums stay per lane in `acc` until fold_finish(). */
 #    define FOLD_ACC 3
 
 static FAEST_ALWAYS_INLINE void
@@ -109,7 +105,7 @@ fold_group(V x[2][4], uint8_t *acc, V *total, const unsigned n)
     V        s[2];
     unsigned b;
 
-    /* Skipping the zero padding block, as avx512 does, made this implementation slower. */
+    /* Skipping padding blocks, as avx512 does, measured slower here. */
     (void) n;
     for (b = 0; b < 2; b++) {
         const V  x23 = V_XOR(x[b][2], x[b][3]);
@@ -135,7 +131,6 @@ fold_finish(const uint8_t *acc, V out[3])
         a1[b] = V_LOAD(acc + 32 * FOLD_ACC * b + 32);
         a2[b] = V_LOAD(acc + 32 * FOLD_ACC * b + 64);
     }
-    /* Bit 0 is lane 1 of the full sum, and bits 1 and 2 add both lanes. */
     out[0] = _mm256_permute2x128_si256(s[0], s[1], 0x31);
     out[1] = V_XOR(_mm256_permute2x128_si256(a1[0], a1[1], 0x20),
                    _mm256_permute2x128_si256(a1[0], a1[1], 0x31));

@@ -1,9 +1,6 @@
-/* GGM tree expansion, BATCH consecutive nodes of a level at a time. */
-
 #define CHUNK_LEVELS 5
 #define CHUNK_GROUP  16
 
-/* The nodes that the opening reveals, sorted, with their index in the opening. */
 typedef struct revealed_nodes {
     uint32_t       node[FAEST_MAX_MARKED];
     uint16_t       at[FAEST_MAX_MARKED];
@@ -17,7 +14,6 @@ revealed_init(const faest_params *p, const faest_paths *paths, const uint8_t *op
 {
     unsigned i, n = 0, m = 0;
 
-    /* The parents are in decreasing order: walk them backwards to merge their children with `marked`. */
     for (i = paths->parents_count; i-- > 0;) {
         const uint32_t left = 2 * paths->parents[i] + 1;
 
@@ -32,7 +28,6 @@ revealed_init(const faest_params *p, const faest_paths *paths, const uint8_t *op
     rv->opening = opening + p->tau * p->com_length;
 }
 
-/* `nodes` holds nodes first to first + count - 1: copy the revealed ones from the opening. */
 static void
 revealed_patch(const revealed_nodes *rv, const unsigned lb, uint8_t *nodes, uint32_t first,
                uint32_t count)
@@ -85,7 +80,7 @@ expand_batch(const unsigned lambda, const V iv, const uint8_t *parents, const ui
     }
 }
 
-/* Replace nodes first to first + count - 1 at buf with their children: buf needs room for 2 * count + 2 * BATCH nodes. */
+/* buf needs room for 2 * count + 2 * BATCH nodes. */
 static FAEST_ALWAYS_INLINE void
 expand_level(const unsigned lambda, const V iv, uint8_t *buf, const uint32_t first,
              const uint32_t count, const revealed_nodes *rv)

@@ -1,5 +1,3 @@
-/* Lane helpers for the implementations with a single 128-bit lane, built on their V_* primitives. */
-
 static FAEST_ALWAYS_INLINE V
 V_LOAD_LANES(const uint8_t *p, size_t stride)
 {
@@ -27,7 +25,6 @@ V_STORE_LANE_PART(uint8_t *p, V v, unsigned g, unsigned n)
     }
 }
 
-/* x[0][q] is the block of leaf q: acc gets one sum for the leaves with bit 0 set and one for bit 1, total the sum of all four. */
 #define FOLD_ACC 2
 
 static FAEST_ALWAYS_INLINE void

@@ -1,5 +1,3 @@
-/* Keccak on eight states with AVX-512, one per 64-bit lane. */
-
 #include "../../common/cpu.h"
 
 typedef struct keccak_avx512_ctx {
@@ -13,7 +11,7 @@ typedef struct keccak_avx512_ctx {
 typedef void (*keccak_avx512_impl)(keccak_avx512_ctx *ctx);
 
 #include "keccak_x8_avx512.h"
-/* Generated assembly for AMD cores, scheduled for Zen 4, where it is about 25% faster than the intrinsics. */
+/* Measured faster than the intrinsics on Zen 4. */
 #ifdef FAEST_KECCAK_AVX512_ASM
 #    include "keccak_x8_avx512_asm.h"
 #endif
@@ -22,7 +20,6 @@ typedef void (*keccak_avx512_impl)(keccak_avx512_ctx *ctx);
 #define HAVE_KECCAK_LANES_ABSORB 1
 #define HAVE_KECCAK_LANES_ONCE   1
 
-/* The impl absorbs ctx->n blocks of 8 * rate_words words from ctx->vblk into ctx->v. */
 static keccak_avx512_impl
 keccak_avx512_absorb_impl(const unsigned rate_words)
 {
@@ -34,7 +31,6 @@ keccak_avx512_absorb_impl(const unsigned rate_words)
     return rate_words == 21 ? keccak_x8_absorb_21 : keccak_x8_absorb_17;
 }
 
-/* The impl permutes ctx->s0 plus the block of each lane from ctx->vblk, and writes words 0 to 3 to ctx->out_v. */
 static keccak_avx512_impl
 keccak_avx512_once_impl(const unsigned rate_words)
 {
@@ -46,7 +42,6 @@ keccak_avx512_once_impl(const unsigned rate_words)
     return rate_words == 21 ? keccak_x8_once_21 : keccak_x8_once_17;
 }
 
-/* The interface of the generic keccak_lanes_once() in hash.h. */
 typedef struct keccak_lanes_once_state {
     keccak_avx512_ctx  ctx;
     keccak_avx512_impl impl;
@@ -91,7 +86,7 @@ transpose8x64(__m512i r[8])
     r[7] = _mm512_shuffle_i64x2(u3, u7, 0xdd);
 }
 
-/* out[w][l] gets word w of src[l], and out must be 64-byte aligned. */
+/* out must be 64-byte aligned. */
 static FAEST_ALWAYS_INLINE void
 gather_lanes(uint64_t (*out)[8], const uint8_t *const src[KECCAK_LANES], const unsigned nwords)
 {
@@ -141,7 +136,7 @@ keccak_lanes_absorb_rate(uint64_t s[25][KECCAK_LANES], const uint8_t *data[KECCA
     }
 }
 
-/* Like the generic version in hash.h, but s must be 64-byte aligned. */
+/* s must be 64-byte aligned. */
 static void
 keccak_lanes_absorb(uint64_t s[25][KECCAK_LANES], const uint8_t *data[KECCAK_LANES],
                     const unsigned nblocks, const unsigned rate)

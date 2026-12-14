@@ -1,5 +1,3 @@
-/* Keccak-f[1600] on four states, one per 64-bit lane, for the x86 implementations without AVX-512. */
-
 #define KECCAK_LANES 4
 
 #define YX3(A, B, C)  _mm256_xor_si256(_mm256_xor_si256((A), (B)), (C))
@@ -60,10 +58,7 @@
         b[23] = YCHI(b3, b4, b0), b[24] = YCHI(b4, b0, b1);                              \
     } while (0)
 
-/*
- * The empty asm keeps the constants in this frame.
- * Loaded from .rodata, they could alias the stack spills modulo 4 KiB, which made the permutation up to 25% slower.
- */
+/* The asm keeps the constants out of .rodata: 4K aliasing measured slower. */
 static FAEST_NOINLINE void
 keccak_permute_lanes(uint64_t s[25][KECCAK_LANES])
 {

@@ -1,9 +1,3 @@
-/*
- * The linear algebra of VOLECommit with GFNI and AVX-512.
- * Byte r of plane g holds bit r of columns 8g to 8g + 7, so a matrix product is one gf2p8affineqb per 8x8 block.
- */
-
-/* 8x8 byte transposition within each qword, with the rows reversed. */
 static const uint8_t gfni_transpose_bytes[64] CRYPTO_ALIGN(64) = {
     56, 48, 40, 32, 24, 16, 8,  0,  57, 49, 41, 33, 25, 17, 9,  1,  58, 50, 42, 34, 26, 18,
     10, 2,  59, 51, 43, 35, 27, 19, 11, 3,  60, 52, 44, 36, 28, 20, 12, 4,  61, 53, 45, 37,
@@ -16,14 +10,12 @@ gfni_transpose_index(void)
     return _mm512_load_si512((const void *) gfni_transpose_bytes);
 }
 
-/* gf2p8affineqb of these bytes by a matrix gives back its columns. */
 static FAEST_ALWAYS_INLINE V
 gfni_unit_bytes(void)
 {
     return _mm512_set1_epi64((long long) 0x8040201008040201ULL);
 }
 
-/* Covers rows 0 to 512 * chunks - 1. */
 static void
 gfni_planes(const uint8_t *columns, const size_t stride, const unsigned ncols,
             const unsigned chunks, uint8_t *planes, const size_t plane_stride)
@@ -50,7 +42,7 @@ gfni_planes(const uint8_t *columns, const size_t stride, const unsigned ncols,
     }
 }
 
-/* Writes only the first `row_bytes` bytes (8 or 16) of the first `nrows` rows. */
+/* row_bytes is 8 or 16. */
 static FAEST_ALWAYS_INLINE void
 planes16_to_rows(V q[16], uint8_t *out, const size_t row_stride, const unsigned nrows,
                  const unsigned row_bytes)
@@ -89,7 +81,6 @@ planes16_to_rows(V q[16], uint8_t *out, const size_t row_stride, const unsigned 
             q[i] = t[i];
         }
     }
-    /* Lane s of q[k] now holds row 16 s + k. */
     for (a = 0; a < 4; a++) {
         transpose_lanes(&q[4 * a], &q[4 * a + 1], &q[4 * a + 2], &q[4 * a + 3]);
         for (j = 0; j < 4; j++) {
@@ -176,7 +167,6 @@ static const uint8_t gfni_gather_bytes[64] CRYPTO_ALIGN(64) = {
     37, 45, 53, 61, 6,  14, 22, 30, 38, 46, 54, 62, 7,  15, 23, 31, 39, 47, 55, 63,
 };
 
-/* Byte r of the product holds bit r of the labels of 8 gates, so an 8x8 bit transposition per qword gives the labels. */
 static void
 gfni_gate_labels(const unsigned lambda, const faest_params *p, const uint8_t *planes,
                  const size_t plane_stride, uint8_t (*labels)[32])
@@ -217,10 +207,7 @@ fast_gate_labels(const unsigned lambda, const faest_params *p, vole_work *wk, co
     gfni_gate_labels(lambda, p, wk->planes, PLANE_BYTES, labels);
 }
 
-/*
- * y[m] = A x[m] for the ten masks at once, with A in the GFNI block layout of tables.h.
- * Inlined because a call made the verifier's leaf loops 1% slower on em_128s.
- */
+/* Must stay inlined: a call measured slower in the verifier. */
 static FAEST_ALWAYS_INLINE void
 gfni_matvec10(const uint64_t *A, const unsigned no, const unsigned ng, const uint8_t *x,
               const size_t x_stride, uint8_t *y, const size_t y_stride)

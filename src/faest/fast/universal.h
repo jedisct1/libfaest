@@ -1,5 +1,3 @@
-/* The universal hashes of FAEST, with one evaluation point per lane. */
-
 #define POINT_VECTORS(N) (((N) + LANES - 1) / LANES)
 
 static FAEST_ALWAYS_INLINE void
@@ -52,7 +50,6 @@ horner8_init(const unsigned lambda, horner8 *h, const uint8_t (*points)[FAEST_MA
     }
 }
 
-/* acc z^8 + x_0 z^7 + ... + x_7, with a single reduction. */
 static FAEST_ALWAYS_INLINE fv
 horner8_step(const unsigned lambda, const horner8 *h, const unsigned v, const fv acc, const fv x[8])
 {
@@ -66,10 +63,7 @@ horner8_step(const unsigned lambda, const horner8 *h, const unsigned v, const fv
     return fv_add(fw_reduce(lambda, &w), x[7]);
 }
 
-/*
- * VOLEHash of `bits` or `rows`, then the masks; from_bits is a constant so that each case gets its own code.
- * Point 4 is split across the lanes: lane g takes elements R g to R g + R - 1 of each group of eight.
- */
+/* from_bits must be a constant, so that each case gets its own code. */
 static FAEST_ALWAYS_INLINE void
 vole_hash_impl(const unsigned lambda, const int from_bits, const faest_params *p,
                const uint8_t *chall_1, const uint8_t *bits, const uint8_t *rows,
@@ -86,7 +80,7 @@ vole_hash_impl(const unsigned lambda, const int from_bits, const faest_params *p
     fv                   wpow[8 / LANES];
     unsigned             v, i, k, g, r;
     const unsigned       n = p->ell + FAEST_D_ZK - 1, lead = (8 - n % 8) % 8;
-    /* Secret bits never pick an address: they mask `one`, or get copied to a fixed address. */
+    /* Secret bits never pick an address. */
     uint8_t bit_inputs[8][32] = { { 0 } };
     fv      one_v;
     V       lane_sel[LANES];
@@ -96,7 +90,6 @@ vole_hash_impl(const unsigned lambda, const int from_bits, const faest_params *p
     }
     memcpy(pts[4], chall_1 + 8 * lb, 8);
     horner8_init(lambda, &h, pts);
-    /* Lane g of wpow[r] is the power of z4 for element R g + r of a group. */
     z4      = fk_prepare(lambda, fv_load(lambda, pts[4]));
     pow4    = fv_zero();
     pow4.lo = V_SET2_64(1, 0);
@@ -125,7 +118,6 @@ vole_hash_impl(const unsigned lambda, const int from_bits, const faest_params *p
         memset(sel + 16 * g, 0xff, 16);
         lane_sel[g] = V_LOAD(sel);
     }
-    /* `lead` zeros in front make the ell inputs and FAEST_D_ZK - 1 masks fill whole groups of eight. */
     for (i = 0; i < lead + n; i += 8) {
         const int      all_bits = from_bits && i >= lead && i + 8 <= lead + p->ell;
         const uint8_t *ep[8];
@@ -167,7 +159,6 @@ vole_hash_impl(const unsigned lambda, const int from_bits, const faest_params *p
         }
         for (v = 0; v < nv; v++) {
             if (all_bits) {
-                /* Every term is a power of the point or zero, so no product is needed. */
                 fv s = x[7];
 
                 for (k = 0; k < 7; k++) {

@@ -1,5 +1,3 @@
-/* The QuickSilver prover and verifier, on top of qs_run(). */
-
 static FAEST_ALWAYS_INLINE void
 fast_prove_impl(const unsigned lambda, const faest_params *p, const uint8_t *witness,
                 const faest_commitment *com, const uint8_t *owf_in, const uint8_t *owf_out,
@@ -25,7 +23,7 @@ fast_prove_impl(const unsigned lambda, const faest_params *p, const uint8_t *wit
             a_out[j][i] = a[j][i] ^ m;
         }
     }
-    /* The caller wipes wk, which also holds witness data. */
+    /* wk also holds witness data, and the caller wipes it. */
     faest_memzero(a, sizeof a);
 }
 
@@ -39,7 +37,6 @@ fast_verify_impl(const unsigned lambda, const faest_params *p, const uint8_t *d,
     uint64_t       delta_w[4];
     unsigned       i, j;
 
-    /* q_i += d_i delta, with a mask because a branch on the random bits of d would mispredict half the time. */
     for (j = 0; j < lb / 8; j++) {
         delta_w[j] = load64_le(rec->delta + 8 * j);
     }
@@ -52,7 +49,6 @@ fast_verify_impl(const unsigned lambda, const faest_params *p, const uint8_t *d,
         }
     }
     qs_run(lambda, wk, p, 0, NULL, rec->q, owf_in, owf_out, chall_2, rec->delta, a);
-    /* a_0 = a[0] + sum_j q_bar[j] delta^j + sum_j a_tilde[j] delta^(j + 1), for j < FAEST_D_ZK - 1. */
     memset(acc, 0, sizeof acc);
     memcpy(acc, a[0], lb);
     fe_add_bytes(lambda, acc, rec->q_bar[0]);

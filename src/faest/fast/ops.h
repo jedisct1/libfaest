@@ -1,5 +1,3 @@
-/* The faest_implementation entry points, most of them calling the copy of a template compiled for the lambda of the parameter set. */
-
 #define FAST_BY_LAMBDA(L, F, ...) \
     do {                          \
         switch (L) {              \
@@ -53,7 +51,7 @@ fast_leaf_hash(unsigned lambda, const uint8_t *uhash, const uint8_t *x, uint8_t 
     FAST_BY_LAMBDA(lambda, fast_leaf_hash_one, uhash, x, out);
 }
 
-/* rijndael_encrypt_witness() with nb as a compile-time constant. */
+/* Makes nb a compile-time constant. */
 static FAEST_ALWAYS_INLINE void
 rijndael_encrypt_nb(const uint32_t *w, const unsigned nk, const unsigned nb, const uint8_t *in,
                     uint8_t *out, uint8_t *witness)
@@ -67,7 +65,6 @@ rijndael_encrypt_nb(const uint32_t *w, const unsigned nk, const unsigned nb, con
     }
 }
 
-/* In EM mode, the public input is the cipher key and the secret key is the plaintext. */
 static void
 fast_owf(const faest_params *p, const uint8_t *key, const uint8_t *input, uint8_t *output)
 {
@@ -93,7 +90,6 @@ fast_owf(const faest_params *p, const uint8_t *key, const uint8_t *input, uint8_
     faest_memzero(w, sizeof w);
 }
 
-/* The key, the key schedule words computed with SubWord (none in EM mode), then the state after ShiftRows of the even rounds but the last. */
 static void
 fast_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *input, uint8_t *wit)
 {
@@ -129,10 +125,9 @@ fast_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *in
     }
 }
 
-/* The work area holds a vole_work and its buffers, then the proof reuses it as a qs_work. */
 #define VOLE_BUFFERS 8
 
-/* In the order of the pointers in vole_layout(). */
+/* Same order as the pointers in vole_layout(). */
 static void
 vole_sizes(const faest_params *p, size_t sizes[VOLE_BUFFERS])
 {
@@ -150,7 +145,6 @@ vole_sizes(const faest_params *p, size_t sizes[VOLE_BUFFERS])
     sizes[7] = p->tau * COM_WINDOW;
 }
 
-/* The total size of the first n buffers, each rounded up to 64 bytes. */
 static size_t
 vole_buffers_bytes(const faest_params *p, const unsigned n)
 {
@@ -193,7 +187,7 @@ fast_work_bytes(const faest_params *p)
     return work_bytes(p, VOLE_BUFFERS);
 }
 
-/* The commitments, last in the layout, are all revealed or recomputed by the verifier, so they don't need wiping. */
+/* Skips the commitments, last in the layout: they are public. */
 static size_t
 fast_secret_work_bytes(const faest_params *p)
 {

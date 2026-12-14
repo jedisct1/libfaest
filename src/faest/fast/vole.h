@@ -1,11 +1,6 @@
-/* VOLECommit and VOLEReconstruct in one pass over the tree. */
-
-/* In nodes: the leaves left from the last window, then room to expand a chunk in place. */
 #define STREAM_NODES (BATCH * FAEST_MAX_TAU + (CHUNK_GROUP << (CHUNK_LEVELS + 1)) + 2 * BATCH)
-/* Bytes of commitments a vector buffers between two flushes into its sponge. */
-#define COM_WINDOW (128 * 96 + 168)
+#define COM_WINDOW   (128 * 96 + 168)
 
-/* The pointers go into the work area after this structure, see vole_layout(). */
 typedef struct vole_work {
     uint8_t       *columns;
     uint8_t       *pending;
@@ -14,7 +9,7 @@ typedef struct vole_work {
     uint8_t       *mid;
     uint8_t       *stream;
     uint8_t       *com;
-    uint8_t       *planes; /* byte planes with GFNI, Four Russians tables without */
+    uint8_t       *planes;
     uint64_t       sponge[FAEST_MAX_TAU][25];
     leaf_seeds     seeds[FAEST_MAX_TAU];
     V              vole_rk[2][15][4];
@@ -97,7 +92,7 @@ consume_stream(const unsigned lambda, vole_work *wk, unsigned *have, unsigned *p
             flush_commitments(wk, rate);
         }
         for (i = 0; i < nv; i++) {
-            /* The same for every vector, but computing it before the loop made the verifier slower. */
+            /* Hoisting this out of the loop measured slower. */
             const unsigned j0 =
                 *pos < p->tau * half ? *pos / p->tau : half + (*pos - p->tau * half) / p->tau1;
             const unsigned fill = wk->lp.com_fill[i];
@@ -105,12 +100,10 @@ consume_stream(const unsigned lambda, vole_work *wk, unsigned *have, unsigned *p
             leaf_commit(lambda, &wk->lp, i, wk->stream + (size_t) (done + i) * lb, (size_t) nv * lb,
                         &wk->seeds[i]);
             if (hidden != NULL && hidden[i] >= j0 && hidden[i] < j0 + BATCH) {
-                /* The commitment of the hidden leaf comes from the signature. */
                 memcpy(wk->com + (size_t) i * COM_WINDOW + fill + (hidden[i] - j0) * p->com_length,
                        opening + i * p->com_length, p->com_length);
             }
         }
-        /* The key schedule for vector i + 1 runs ahead of the encryption for vector i. */
         ks_expand(lambda, wk->seeds[0].lo, wk->seeds[0].hi, wk->vole_rk[0]);
         for (i = 0; i < nv; i++) {
             if (i + 1 < nv) {
@@ -142,7 +135,6 @@ expand_chunk(const unsigned lambda, vole_work *wk, const unsigned mid_level,
     }
 }
 
-/* Leaves sit on the last two levels and reach the stream in node order, the order the vectors need them in. */
 static FAEST_ALWAYS_INLINE void
 vole_pass(const unsigned lambda, vole_work *wk, const faest_params *p, const uint8_t iv[16],
           const uint8_t *root, const uint16_t *hidden, const uint8_t *opening, uint8_t *hcom)
@@ -200,7 +192,6 @@ vole_pass(const unsigned lambda, vole_work *wk, const faest_params *p, const uin
         uint8_t *const at    = wk->stream + (size_t) have * lb;
 
         expand_chunk(lambda, wk, mid_level, m, count, rv, at);
-        /* The first chunk can start with internal nodes: drop them. */
         if (skip > 0) {
             memmove(at, at + (size_t) skip * lb, (size_t) (nodes - skip) * lb);
         }
@@ -217,7 +208,6 @@ vole_pass(const unsigned lambda, vole_work *wk, const faest_params *p, const uin
         if (from + parents > up_lo) {
             parents = up_lo - from;
         }
-        /* Only the mid nodes above these parents: the rest of the upper level is leaves, already streamed. */
         expand_chunk(lambda, wk, mid_level, m, (parents + (1u << CHUNK_LEVELS) - 1) >> CHUNK_LEVELS,
                      rv, at);
         expand_level(lambda, wk->lp.iv, at, level_up + from, parents, rv);

@@ -1,5 +1,3 @@
-/* Hashing on the KECCAK_LANES lanes of the Keccak permutation: commitment sponges, gate hashes and grinding. */
-
 typedef struct lane_segment {
     unsigned sponge;
     unsigned first_block;
@@ -8,7 +6,6 @@ typedef struct lane_segment {
 } lane_segment;
 
 #ifndef HAVE_KECCAK_LANES_ABSORB
-/* Lane l absorbs nblocks blocks from data[l], or zeros if it is NULL. */
 static void
 keccak_lanes_absorb(uint64_t s[25][KECCAK_LANES], const uint8_t *data[KECCAK_LANES],
                     const unsigned nblocks, const unsigned rate)
@@ -38,7 +35,6 @@ keccak_lanes_absorb(uint64_t s[25][KECCAK_LANES], const uint8_t *data[KECCAK_LAN
 }
 #endif
 
-/* McNaughton's rule: a sponge that doesn't fit at the end of a lane starts on the next one, so its blocks stay in order. */
 static void
 absorb_many(const unsigned rate, uint64_t (*sponges)[25], const uint8_t *const *data,
             const unsigned *nblocks, const unsigned n)
@@ -129,7 +125,7 @@ absorb_many(const unsigned rate, uint64_t (*sponges)[25], const uint8_t *const *
                 }
             }
         }
-        /* All write-backs first: a sponge can leave one lane and enter another at the same time. */
+        /* Separate loops: a sponge can move between lanes in one step. */
         for (l = 0; l < KECCAK_LANES; l++) {
             if (in_lane[l] >= 0 && in_lane[l] != want[l]) {
                 for (w = 0; w < 25; w++) {
@@ -157,7 +153,7 @@ absorb_many(const unsigned rate, uint64_t (*sponges)[25], const uint8_t *const *
 }
 
 #ifndef HAVE_KECCAK_LANES_ONCE
-/* The caller wipes the state when the blocks are secret, since the permutation can be inverted. */
+/* Wipe it after secret blocks: the permutation is invertible. */
 typedef struct keccak_lanes_once_state {
     uint64_t        s[25][KECCAK_LANES] CRYPTO_ALIGN(64);
     const uint64_t *s0;
@@ -190,12 +186,11 @@ keccak_lanes_once(keccak_lanes_once_state *ks)
 #    define keccak_lanes_once_out(KS, I, L) ((KS)->s[(I)][(L)])
 #endif
 
-/* Only the signer passes `shift`, and its labels are secret: h1 then gets the hashes of the labels plus shift. */
+/* Only the signer passes shift, and then the labels are secret. */
 static void
 lanes_gate_hashes(const unsigned lambda, const faest_params *p, const uint8_t iv[16],
                   const uint8_t (*labels)[32], const uint8_t *shift, uint16_t *h0, uint16_t *h1)
 {
-    /* One block per hash: the IV, the 4-byte gate number, the label, the domain byte and the padding. */
     static const uint64_t   zero_state[25];
     const unsigned          lb = lambda / 8, rw = faest_rate(lambda) / 8;
     const unsigned          total = (shift != NULL ? 2 : 1) * p->n_mult;
@@ -216,7 +211,7 @@ lanes_gate_hashes(const unsigned lambda, const faest_params *p, const uint8_t iv
             uint64_t       prev = e, cur;
             unsigned       k;
 
-            /* Built in registers: going through a byte buffer made the word loads stall on the byte stores. */
+            /* Built in registers: a byte buffer measured slower. */
             for (k = 0; k <= lb / 8; k++) {
                 if (k < lb / 8) {
                     cur = load64_le(labels[e] + 8 * k);
@@ -251,7 +246,7 @@ lanes_gate_hashes(const unsigned lambda, const faest_params *p, const uint8_t iv
     }
 }
 
-/* The prefix is absorbed once, then each lane tries a counter, which only changes one word of the last block. */
+/* prefix_len must be a multiple of 8. */
 static uint32_t
 fast_grind(const faest_params *p, const uint8_t *prefix, size_t prefix_len, uint8_t *chall_3)
 {
@@ -264,7 +259,6 @@ fast_grind(const faest_params *p, const uint8_t *prefix, size_t prefix_len, uint
 
     faest_hash_init(&h, p->lambda);
     faest_hash_update(&h, prefix, prefix_len);
-    /* The counter, domain byte and padding follow the prefix, whose length must be a multiple of 8. */
     cw = h.pos / 8;
     h.st[cw] ^= ((uint64_t) FAEST_H2_3 << 32) | ((uint64_t) 0x1f << 40);
     h.st[rw - 1] ^= (uint64_t) 0x80 << 56;

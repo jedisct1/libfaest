@@ -1,8 +1,3 @@
-/*
- * For CPUs with AES-NI, PCLMULQDQ and AVX2 but no VAES, one block per register.
- * aesni_avx512.c builds this file again with FAEST_AESNI_AVX512, for the AVX-512 Keccak.
- */
-
 #include "implementations.h"
 
 #ifdef FAEST_X86_IMPLEMENTATIONS
@@ -74,7 +69,6 @@ typedef __m128i V;
             _mm_and_si128(_mm_srli_epi16((A), 8 - (N)),                                            \
                           _mm_set1_epi8((char) (0xff >> (8 - (N))))))
 
-/* KPREV is only used on ARM, where AESE adds the key first. */
 #    define AES_START(X, K)        _mm_xor_si128((X), (K))
 #    define AES_ROUND(X, KPREV, K) _mm_aesenc_si128((X), (K))
 #    define AES_LAST(X, KPREV, K)  _mm_aesenclast_si128((X), (K))

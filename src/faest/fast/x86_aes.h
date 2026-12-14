@@ -1,6 +1,3 @@
-/* Single-key Rijndael with AES-NI, using the RIJ_PERMUTE, RIJ_AESENC and RIJ_AESENCLAST that the includer defines. */
-
-/* SubWord with AES-NI: the word is in all four columns, so ShiftRows has no effect. */
 #define SUB_WORD(W)                \
     ((uint32_t) _mm_cvtsi128_si32( \
         _mm_aesenclast_si128(_mm_set1_epi32((int) (W)), _mm_setzero_si128())))
@@ -34,7 +31,6 @@ rijndael_store(uint8_t *p, const __m256i x, const unsigned nb)
     }
 }
 
-/* If witness isn't NULL, also write to it the state after ShiftRows of rounds 2, 4, ..., rounds - 2. */
 static FAEST_ALWAYS_INLINE void
 rijndael_encrypt_witness(const uint32_t *w, const unsigned nk, const unsigned nb, const uint8_t *in,
                          uint8_t *out, uint8_t *witness)

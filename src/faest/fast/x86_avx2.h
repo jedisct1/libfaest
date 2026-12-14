@@ -1,6 +1,3 @@
-/* Shared by aesni.c and vaes_avx2.c. */
-
-/* 256-bit words for the Four Russians linear algebra. */
 typedef __m256i W;
 
 #define W_BYTES     32
@@ -8,7 +5,6 @@ typedef __m256i W;
 #define W_LOAD(P)   _mm256_loadu_si256((const __m256i *) (const void *) (P))
 #define W_XOR(A, B) _mm256_xor_si256((A), (B))
 
-/* Transpose a 64x64 bit matrix, r[i] holding rows 4i to 4i + 3. */
 #define HAVE_TRANSPOSE64_X4 1
 
 static FAEST_ALWAYS_INLINE void
@@ -60,7 +56,6 @@ transpose64_x4(__m256i r[16])
     }
 }
 
-/* Byte permutation of a ymm register without VBMI: one pshufb per source half. */
 static FAEST_ALWAYS_INLINE __m256i
 rij_permute(const __m256i st, const __m256i perm)
 {
@@ -75,7 +70,6 @@ rij_permute(const __m256i st, const __m256i perm)
     return _mm256_or_si256(_mm256_shuffle_epi8(lo, m_lo), _mm256_shuffle_epi8(hi, m_hi));
 }
 
-/* An AES round on both halves, for CPUs without VAES. */
 static FAEST_ALWAYS_INLINE __m256i
 rij_aes(const __m256i st, const __m256i k, const int last)
 {

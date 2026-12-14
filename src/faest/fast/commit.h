@@ -6,7 +6,7 @@ fast_gate_hashes(const unsigned lambda, const faest_params *p, const uint8_t iv[
 
     fast_gate_labels(lambda, p, wk, stride, labels);
     lanes_gate_hashes(lambda, p, iv, (const uint8_t (*)[32]) labels, shift, h0, h1);
-    /* Only the signer's labels are secret, and only the first n_mult are written. */
+    /* Only the signer's labels are secret, and only n_mult are written. */
     if (shift != NULL) {
         faest_memzero(labels, p->n_mult * sizeof labels[0]);
     }
@@ -31,7 +31,7 @@ fast_commit_impl(const unsigned lambda, const faest_params *p, const uint8_t *ro
 
     memcpy(out->leaf_hash_key, wk->leaf_hash_key, sizeof out->leaf_hash_key);
     memcpy(out->u, wk->u, ell_bytes);
-    /* Locals, because stores through c could alias wk->u and p->ell_bytes as far as the compiler knows. */
+    /* Locals: stores through c may alias wk->u and p->ell_bytes. */
     for (i = 1; i < p->tau; i++) {
         const uint8_t *u0 = wk->u, *ui = wk->u + (size_t) i * stride;
         uint8_t       *ci = c + (size_t) (i - 1) * ell_bytes;
@@ -40,7 +40,6 @@ fast_commit_impl(const unsigned lambda, const faest_params *p, const uint8_t *ro
             ci[b] = u0[b] ^ ui[b];
         }
     }
-    /* The top bits of the masks do not come from the tree. */
     fast_prg_many_impl(lambda, &root, &mask_tweak, 1, iv, u_hi_all, sizeof u_hi_all,
                        (FAEST_N_MASK * p->w_grind + 7) / 8);
     faest_masks_u_bar(lambda, p, wk->u, stride, u_hi_all, out->u_bar);
@@ -74,7 +73,6 @@ fast_reconstruct_impl(const unsigned lambda, const faest_params *p, const uint8_
 
     vole_pass(lambda, wk, p, iv, NULL, hidden, opening, out->hcom);
 
-    /* q_l = v_l + h_l (u_i + c_i) cancels the hidden leaf, and gives every vector the u of the first one. */
     for (i = 0; i < p->tau; i++) {
         const unsigned base  = faest_column_offset(p, i);
         const unsigned depth = faest_depth(p, i);

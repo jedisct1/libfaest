@@ -1,9 +1,3 @@
-/*
- * QuickSilver for the prover and the verifier.
- * ZKHash is linear, so the constraints are weighted and summed instead of hashed in order.
- * That lets MixColumns apply to the weights rather than to the degree-7 polynomials.
- */
-
 typedef struct qs_byte {
     uint8_t t[8][32];
     uint8_t v;
@@ -11,27 +5,22 @@ typedef struct qs_byte {
 
 typedef struct qs_lanes {
     fv t[8];
-    /* Every byte of lane g holds the value of byte g. */
-    V v;
+    V  v;
 } qs_lanes;
 
 typedef struct qs_state {
     const faest_params *p;
-    /* conj[0][1] is alpha, the embedding of 0x02. */
-    fk conj[2][8];
-    fk pair_c[8];
-    /* Tower constants for qs_conj_all(), unrelated to the VOLE delta. */
-    fk omega, delta_t, delta2_t, gamma_t[4];
-    fv pair_bits[4][8];
-    fv conj_fv[8][8];
-    fv sbox63;
-    /* Verifier only. */
-    fv      delta;
-    fk      delta_pow[8];
-    uint8_t weight[400][32];
-    /* acc[j] is coefficient j for the prover; the verifier adds acc[k] delta^k to acc[0] for k = 5, 6, 7 at the end. */
-    fw      acc[8];
-    uint8_t pw[2][408][32];
+    fk                  conj[2][8];
+    fk                  pair_c[8];
+    fk                  omega, delta_t, delta2_t, gamma_t[4];
+    fv                  pair_bits[4][8];
+    fv                  conj_fv[8][8];
+    fv                  sbox63;
+    fv                  delta;
+    fk                  delta_pow[8];
+    uint8_t             weight[400][32];
+    fw                  acc[8];
+    uint8_t             pw[2][408][32];
 } qs_state;
 
 static FAEST_ALWAYS_INLINE fv
@@ -71,7 +60,7 @@ fv_select_bit(const fv x, const V bits, const unsigned b)
     return r;
 }
 
-/* Sum of table[b] over the set bits of each lane's byte, with masks since the byte is secret. */
+/* The byte is secret, hence the masks. */
 static FAEST_ALWAYS_INLINE fv
 fv_select_sum(const V bits, const fv table[8])
 {
@@ -238,7 +227,6 @@ ql_inverse_affine(const int proving, const qs_state *qs, qs_lanes *r, const qs_l
         V_XOR(V_XOR(V_ROTL8(x->v, 1), V_ROTL8(x->v, 3)), V_XOR(V_ROTL8(x->v, 6), V_SET1_8(0x05)));
 }
 
-/* Lowest coefficient first for the prover; the verifier only keeps the value at delta, in c[0]. */
 typedef struct qpoly {
     fv c[8];
 } qpoly;
@@ -254,7 +242,7 @@ kara11(const unsigned lambda, const fv a0, const fv a1, const fv b0, const fv b1
     *c2 = p2;
 }
 
-/* Degrees (1, 1), (1, 2), (2, 2) and (3, 4) only; products are reduced right away to keep few registers live. */
+/* Degrees (1, 1), (1, 2), (2, 2) and (3, 4) only. */
 static FAEST_ALWAYS_INLINE void
 qp_mul_kara(const unsigned lambda, const fv *a, const unsigned da, const fv *b, const unsigned db,
             const unsigned maxdeg, fv *c)
@@ -283,7 +271,6 @@ qp_mul_kara(const unsigned lambda, const fv *a, const unsigned da, const fv *b, 
         c[3] = fv_add(fv_add(fv_mul2(lambda, fv_add(a[1], a[2]), fv_add(b[1], b[2])), p11), p22);
         c[4] = p22;
     } else {
-        /* (3, 4): A = A0 + A1 X^2 and B = B0 + B1 X^2 + b4 X^4, with A0 B1 + A1 B0 = M + L + H. */
         fv l0, l1, l2, h0, h1, h2, m0, m1, m2;
 
         kara11(lambda, a[0], a[1], b[0], b[1], &l0, &l1, &l2);
@@ -358,7 +345,6 @@ qp_add(const int proving, const qpoly *a, const qpoly *b, const unsigned d)
     return r;
 }
 
-/* Going through the tower GF(2) < GF(4) < GF(16) < GF(256) takes 12 constant products instead of 56 for eight qs_conj(). */
 static FAEST_ALWAYS_INLINE void
 qs_conj_all(const unsigned lambda, const qs_state *qs, const fv t[8], fv x[8])
 {
@@ -425,7 +411,6 @@ ql_lift(const unsigned lambda, const int proving, const qs_state *qs, const qs_l
     return r;
 }
 
-/* Coefficient 7 is the constraint's value, zero for a valid witness, so it is never computed. */
 static FAEST_ALWAYS_INLINE void
 qs_absorb7(const unsigned lambda, const int proving, qs_state *qs, const qpoly *c, const fk *w)
 {
@@ -440,7 +425,7 @@ qs_absorb7(const unsigned lambda, const int proving, qs_state *qs, const qpoly *
     }
 }
 
-/* Without the constant 0x63, which the caller adds for the verifier. */
+/* Without the 0x63, which the caller adds for the verifier. */
 static FAEST_ALWAYS_INLINE qpoly
 ql_sbox(const unsigned lambda, const int proving, const qs_state *qs, const qs_lanes *x)
 {
@@ -506,7 +491,6 @@ fe_add_bytes(const unsigned lambda, uint8_t *r, const uint8_t *a)
     }
 }
 
-/* sqrt(x) = E(z) + sqrt(z) O(z), with E and O the even and odd bits of x. */
 static FAEST_ALWAYS_INLINE void
 fe_sqrt_bytes(const unsigned lambda, uint8_t *r, const uint8_t *x)
 {
@@ -525,7 +509,6 @@ fe_sqrt_bytes(const unsigned lambda, uint8_t *r, const uint8_t *x)
     fe_add_bytes(lambda, r, e);
 }
 
-/* out[e] = a z^e for e < n. */
 static FAEST_ALWAYS_INLINE void
 fe_powers(const unsigned lambda, uint8_t (*out)[32], const uint8_t *a, const uint8_t *z,
           const unsigned n)
@@ -554,7 +537,6 @@ fe_powers(const unsigned lambda, uint8_t (*out)[32], const uint8_t *a, const uin
     }
 }
 
-/* y[p] = sum_i rows[i] z_p^(n - 1 - i) */
 static FAEST_ALWAYS_INLINE void
 horner_rows4(const unsigned lambda, const uint8_t (*points)[FAEST_MAX_LAMBDA_BYTES],
              const uint8_t *rows, const unsigned n, uint8_t (*y)[FAEST_MAX_LAMBDA_BYTES])
@@ -583,7 +565,6 @@ horner_rows4(const unsigned lambda, const uint8_t (*points)[FAEST_MAX_LAMBDA_BYT
     }
 }
 
-/* With y the inverse affine image of the S-box output, the constraints are x^2 y = x and x y^2 = y. */
 static FAEST_ALWAYS_INLINE void
 qs_key_schedule(const unsigned lambda, const int proving, qs_state *qs, const qs_byte *keys,
                 qs_byte *tmp, const uint8_t *delta)
@@ -625,10 +606,6 @@ qs_key_schedule(const unsigned lambda, const int proving, qs_state *qs, const qs
         ql_inverse_affine(proving, qs, &y, &yo);
         x1 = ql_lift(lambda, proving, qs, &x, 0), x2 = ql_lift(lambda, proving, qs, &x, 1);
         y1 = ql_lift(lambda, proving, qs, &y, 0), y2 = ql_lift(lambda, proving, qs, &y, 1);
-        /*
-         * Constraints 1 + 2s and 2 + 2s are x2 y1 + x1 X and x1 y2 + y1 X, of degree 2.
-         * Raised to degree 7, their coefficients 0 and 1 go to acc[5] and acc[6].
-         */
         wa  = fv_load_lanes_n(lambda, qs->weight[1 + 2 * s], 64, p->ske - s);
         wb  = fv_load_lanes_n(lambda, qs->weight[2 + 2 * s], 64, p->ske - s);
         kwa = fk_prepare(lambda, wa);
@@ -644,7 +621,7 @@ qs_key_schedule(const unsigned lambda, const int proving, qs_state *qs, const qs
 
 static const unsigned qs_shifts4[4] = { 0, 1, 2, 3 }, qs_shifts8[4] = { 0, 1, 3, 4 };
 
-/* Round keys are committed in `rk`, or public in `rk_bytes` for FAEST-EM. */
+/* FAEST-EM passes its public round keys in rk_bytes, not rk. */
 static FAEST_ALWAYS_INLINE void
 qs_encryption(const unsigned lambda, const int proving, qs_state *qs, const qs_byte *in,
               const qs_byte *out, const uint8_t *w, const uint8_t *rows, const unsigned first,
@@ -680,10 +657,6 @@ qs_encryption(const unsigned lambda, const int proving, qs_state *qs, const qs_b
             fv             w1;
             fk             kw;
 
-            /*
-             * The S-box output at j = 4c' + row' feeds column c = c' - shift[row'].
-             * Its weight is 2 w(c, row') + 3 w(c, row' - 1) + w(c, row' - 2) + w(c, row' - 3), with rows taken mod 4.
-             */
             for (g = 0; g < LANES; g++) {
                 const unsigned j = i + g, rp = j % 4, cc = (j / 4 + nst - shifts[rp]) % nst;
 
@@ -704,7 +677,6 @@ qs_encryption(const unsigned lambda, const int proving, qs_state *qs, const qs_b
             }
             qs_absorb7(lambda, proving, qs, &s, &kw);
         }
-        /* The round key of round 2r + 1 has degree 1, so raised to degree 7 it goes to acc[6]. */
         for (c = 0; c < nst; c++) {
             for (row = 0; row < 4; row += LANES) {
                 const unsigned idx = (2 * r + 1) * bl + 4 * c + row;
@@ -714,7 +686,6 @@ qs_encryption(const unsigned lambda, const int proving, qs_state *qs, const qs_b
 
                 if (p->em) {
                     if (!proving) {
-                        /* A public byte c has key c delta, so it goes to acc[7], and only to coefficient 7 for the prover. */
                         uint8_t bytes[LANES][32];
 
                         memset(bytes, 0, sizeof bytes);
@@ -753,7 +724,6 @@ qs_encryption(const unsigned lambda, const int proving, qs_state *qs, const qs_b
                 qb_load(lb, &shifted[i], rows, w, first + r * bl + i);
             }
         }
-        /* Round 2r + 2 goes backward: byte j is the S-box output at (c, row) = (j / 4 + shift[row], j % 4). */
         for (i = 0; i < bl; i += LANES) {
             const qs_byte *yb[LANES];
             uint8_t        wl[LANES][32];
@@ -802,10 +772,6 @@ qs_encryption(const unsigned lambda, const int proving, qs_state *qs, const qs_b
 #undef QS_ADD_RK
 }
 
-/*
- * weight[k] = r0 s^(M - 1 - k) + r1 t^(M - 1 - k) for the M constraints after the bit constraints.
- * r0 s^M and r1 t^M scale the hash of the bit constraints.
- */
 static FAEST_ALWAYS_INLINE void
 qs_weights(const unsigned lambda, qs_state *qs, const uint8_t *seed, const unsigned M,
            uint8_t *r0sM, uint8_t *r1tM)
@@ -842,10 +808,7 @@ typedef struct qs_work {
     qs_byte  in[32], out[64], state[32], shifted[32];
 } qs_work;
 
-/*
- * The prover gets a_0 to a_6 without their masks, and the verifier the constraint part of a_0.
- * For the verifier, w is NULL and rows holds the keys with the masked witness already applied.
- */
+/* The verifier passes w = NULL, with the masked witness already in rows. */
 static FAEST_ALWAYS_INLINE void
 qs_run(const unsigned lambda, qs_work *wk, const faest_params *p, const int proving,
        const uint8_t *w, const uint8_t *rows, const uint8_t *owf_in, const uint8_t *owf_out,
@@ -876,7 +839,6 @@ qs_run(const unsigned lambda, qs_work *wk, const faest_params *p, const int prov
     }
     qs_weights(lambda, qs, chall_2, M, r0sM, r1tM);
 
-    /* Bit constraints x^2 = x: squaring is linear, so the hash of the x_i^2 at z is the square of the hash of the x_i at sqrt(z). */
     memset(pts, 0, sizeof pts);
     memcpy(pts[0], chall_2 + 2 * lb, lb);
     memcpy(pts[1], chall_2 + 3 * lb, 8);
@@ -908,7 +870,6 @@ qs_run(const unsigned lambda, qs_work *wk, const faest_params *p, const int prov
             fe_add_bytes(lambda, a[0], t);
         }
     }
-    /* Constraint 0: the two low key bits aren't both set. */
     {
         uint8_t t0[32] = { 0 }, t1[32] = { 0 }, prod[32], c[32];
 
@@ -916,7 +877,7 @@ qs_run(const unsigned lambda, qs_work *wk, const faest_params *p, const int prov
         memcpy(t1, rows + lb, lb);
         fe_mul_bytes(lambda, prod, t0, t1);
         if (proving) {
-            /* Key bits are secret, so they select through masks. */
+            /* Key bits are secret. */
             const uint8_t m1 = (uint8_t) VALUE_BARRIER_U64((uint64_t) 0 - ((w[0] >> 1) & 1));
             const uint8_t m0 = (uint8_t) VALUE_BARRIER_U64((uint64_t) 0 - (w[0] & 1));
             uint8_t       lin[32];

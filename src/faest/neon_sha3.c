@@ -1,5 +1,3 @@
-/* For ARMv8 CPUs with AES, PMULL and SHA3. */
-
 #include "implementations.h"
 
 #ifdef FAEST_ARM_IMPLEMENTATIONS

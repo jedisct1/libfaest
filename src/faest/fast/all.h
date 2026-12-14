@@ -1,4 +1,4 @@
-/* The shared code of the fast implementations, included after their V_* primitives and single-key Rijndael. */
+/* Include after the V_* primitives and single-key Rijndael. */
 
 #include "aes.h"
 #include "hash.h"

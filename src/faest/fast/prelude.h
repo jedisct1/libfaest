@@ -1,5 +1,3 @@
-/* Definitions shared by the fast implementations, included first. */
-
 #include "../../common/common.h"
 #include "../implementations.h"
 #include "../bavc.h"

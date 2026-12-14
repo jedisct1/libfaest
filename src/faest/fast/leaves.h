@@ -1,9 +1,6 @@
-/* Commitments and VOLE columns, BATCH consecutive leaves of a vector at a time. */
-
 #define BATCH     (4 * LANES)
 #define LOG_BATCH (2 + LOG_LANES)
 
-/* Store the first len bytes of b[] from every lane, lane g at p + g * len. */
 static FAEST_ALWAYS_INLINE void
 store_lanes(uint8_t *p, const V *b, const unsigned len)
 {
@@ -29,32 +26,31 @@ vole_row_stride(const faest_params *p)
     return ((p->ell_hat_bytes + 15) / 16 + LANES - 1) / LANES * 16 * LANES;
 }
 
-/* nb, acc_stride and com_window are fields because computing them in the leaf loops made aesni slower with clang. */
+/* Cached here: recomputing them in the leaf loops measured slower. */
 typedef struct leaf_pass {
     const faest_params *p;
     V                   iv;
-    unsigned            nb; /* 16-byte blocks per VOLE row */
+    unsigned            nb;
     unsigned            stride;
     uint8_t            *columns;
-    uint8_t            *pending; /* left subtree sums waiting for their right sibling */
+    uint8_t            *pending;
     uint8_t            *u;
-    uint8_t            *acc; /* fold_group() sums, acc_stride bytes per vector */
+    uint8_t            *acc;
     unsigned            acc_stride;
     unsigned            batches[FAEST_MAX_TAU];
-    uint8_t            *com; /* com_window bytes per vector */
+    uint8_t            *com;
     unsigned            com_window;
     unsigned            com_fill[FAEST_MAX_TAU];
     V                   uhash[6];
     V                   uhash_f[6];
 } leaf_pass;
 
-/* The leaf hash uhash * sd + x1 of LANES leaves: `e` has 4 lambda / 128 blocks, and `com` gets 3 lambda / 128, rounded up. */
 static FAEST_ALWAYS_INLINE void
 leaf_hash_lanes(const unsigned lambda, const V uhash[6], const V uhash_f[6], const V *e, V *com)
 {
-    const unsigned n  = lambda / 64; /* limbs of sd */
-    const unsigned sp = (n + 1) / 2; /* pairs of sd */
-    const unsigned kp = (3 * n + 1) / 2; /* pairs of the key */
+    const unsigned n  = lambda / 64;
+    const unsigned sp = (n + 1) / 2;
+    const unsigned kp = (3 * n + 1) / 2;
     const unsigned np = sp + kp;
     V              lo[8], hi[8], mid[8], prod[9], s[2], sf[2];
     unsigned       i, k;
@@ -93,7 +89,6 @@ leaf_hash_lanes(const unsigned lambda, const V uhash[6], const V uhash_f[6], con
         }
         prod[k] = t;
     }
-    /* Reduce modulo x^(3 lambda) + poly. */
     {
         const V poly = V_SET2_64(lambda == 128   ? 0x100dULL
                                  : lambda == 192 ? 0x2019ULL
@@ -114,7 +109,6 @@ leaf_hash_lanes(const unsigned lambda, const V uhash[6], const V uhash_f[6], con
             }
         }
     }
-    /* x1 starts at byte lambda / 8 of the PRG output, halfway through a 16-byte block for lambda = 192. */
     FAEST_UNROLL
     for (k = 0; k < (3 * n + 1) / 2; k++) {
         V x1;
@@ -128,7 +122,6 @@ leaf_hash_lanes(const unsigned lambda, const V uhash[6], const V uhash_f[6], con
     }
 }
 
-/* The levels of ConvertToVOLE from LOG_BATCH up, given the batch sums in `cur`. */
 static FAEST_ALWAYS_INLINE void
 fold_upper(leaf_pass *lp, const unsigned i, V *cur, const unsigned nv)
 {
@@ -168,7 +161,6 @@ typedef struct leaf_seeds {
     V hi[4];
 } leaf_seeds;
 
-/* Commit to a batch of leaves of vector i, leaf t at keys + t * key_stride, and return their VOLE seeds. */
 static FAEST_ALWAYS_INLINE void
 leaf_commit(const unsigned lambda, leaf_pass *lp, const unsigned i, const uint8_t *keys,
             const size_t key_stride, leaf_seeds *seeds)
@@ -188,7 +180,6 @@ leaf_commit(const unsigned lambda, leaf_pass *lp, const unsigned i, const uint8_
     ctr[0] = ctr[1] = ctr[2] = ctr[3] = V_ADD32(lp->iv, V_SET4_32(0, 0, 0, faest_leaf_tweak(p, i)));
 
     if (p->em) {
-        /* In EM mode, the commitment is the PRG output and the leaf itself seeds the VOLE. */
         V e[4][4];
 
         aes_ctr_otf(lambda, klo, khi, ctr, 0, 2 * lambda / 128, e);
@@ -207,7 +198,7 @@ leaf_commit(const unsigned lambda, leaf_pass *lp, const unsigned i, const uint8_
     } else {
         V e[8][4], com[6];
 
-        /* Each call recomputes the key schedule: keeping the round keys instead made avx512 slower. */
+        /* Keeping the round keys measured slower on avx512. */
         aes_ctr_otf(lambda, klo, khi, ctr, 0, 4, e);
         if (lambda > 128) {
             aes_ctr_otf(lambda, klo, khi, ctr, 4, 4 * lambda / 128 - 4, e + 4);
@@ -266,7 +257,6 @@ leaf_vole(const unsigned lambda, leaf_pass *lp, const unsigned i, V rk[][4])
     fold_upper(lp, i, total, nv);
 }
 
-/* The columns of the levels below LOG_BATCH, from the sums in acc. */
 static FAEST_ALWAYS_INLINE void
 leaf_finish(leaf_pass *lp, const unsigned i)
 {

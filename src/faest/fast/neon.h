@@ -1,5 +1,3 @@
-/* The ARMv8 implementations, included by neon_aes.c and by neon_sha3.c, which defines FAEST_NEON_SHA3. */
-
 #include <arm_neon.h>
 
 typedef uint8x16_t V;
@@ -81,35 +79,32 @@ v_clmul(const V a, const unsigned ia, const V b, const unsigned ib)
 #define V_SET2_64(A, B)   v_set2_64((uint64_t) (A), (uint64_t) (B))
 #define V_SET_BYTES(...)  ((uint8x16_t) { __VA_ARGS__ })
 #define V_LANE_INDEX_W3() v_zero()
-/* TBL and PSHUFB only agree on indices below 16 or with the top bit set, the only ones the templates use. */
-#define V_SHUFB(A, M)      vqtbl1q_u8((A), (M))
-#define V_UNPACKLO32(A, B) v_from32(vzip1q_u32(vreinterpretq_u32_u8(A), vreinterpretq_u32_u8(B)))
-#define V_UNPACKHI32(A, B) v_from32(vzip2q_u32(vreinterpretq_u32_u8(A), vreinterpretq_u32_u8(B)))
-#define V_UNPACKLO64(A, B) v_from64(vzip1q_u64(v_u64(A), v_u64(B)))
-#define V_UNPACKHI64(A, B) v_from64(vzip2q_u64(v_u64(A), v_u64(B)))
-#define V_BSLL8(A)         vextq_u8(v_zero(), (A), 8)
-#define V_BSRL8(A)         vextq_u8((A), v_zero(), 8)
-#define V_SRL64(A, N)      v_from64(vshrq_n_u64(v_u64(A), (N)))
-#define V_ALIGNR8(HI, LO)  vextq_u8((LO), (HI), 8)
-#define V_SWAP64(A)        vextq_u8((A), (A), 8)
-#define V_KEEP_LO64(A)     v_from64(vsetq_lane_u64(0, v_u64(A), 1))
-#define V_CLMUL_LL(A, B)   v_clmul((A), 0, (B), 0)
-#define V_CLMUL_HH(A, B)   v_clmul((A), 1, (B), 1)
-#define V_CLMUL_HL(A, B)   v_clmul((A), 1, (B), 0)
-#define V_AESENCLAST(A, K) veorq_u8(vaeseq_u8((A), v_zero()), (K))
-#define V_SET1_8(X)        vdupq_n_u8((uint8_t) (X))
-/* All ones in the bytes of A that have bit B set. */
+/* Matches PSHUFB only for indices below 16 or with the top bit set. */
+#define V_SHUFB(A, M)         vqtbl1q_u8((A), (M))
+#define V_UNPACKLO32(A, B)    v_from32(vzip1q_u32(vreinterpretq_u32_u8(A), vreinterpretq_u32_u8(B)))
+#define V_UNPACKHI32(A, B)    v_from32(vzip2q_u32(vreinterpretq_u32_u8(A), vreinterpretq_u32_u8(B)))
+#define V_UNPACKLO64(A, B)    v_from64(vzip1q_u64(v_u64(A), v_u64(B)))
+#define V_UNPACKHI64(A, B)    v_from64(vzip2q_u64(v_u64(A), v_u64(B)))
+#define V_BSLL8(A)            vextq_u8(v_zero(), (A), 8)
+#define V_BSRL8(A)            vextq_u8((A), v_zero(), 8)
+#define V_SRL64(A, N)         v_from64(vshrq_n_u64(v_u64(A), (N)))
+#define V_ALIGNR8(HI, LO)     vextq_u8((LO), (HI), 8)
+#define V_SWAP64(A)           vextq_u8((A), (A), 8)
+#define V_KEEP_LO64(A)        v_from64(vsetq_lane_u64(0, v_u64(A), 1))
+#define V_CLMUL_LL(A, B)      v_clmul((A), 0, (B), 0)
+#define V_CLMUL_HH(A, B)      v_clmul((A), 1, (B), 1)
+#define V_CLMUL_HL(A, B)      v_clmul((A), 1, (B), 0)
+#define V_AESENCLAST(A, K)    veorq_u8(vaeseq_u8((A), v_zero()), (K))
+#define V_SET1_8(X)           vdupq_n_u8((uint8_t) (X))
 #define V_BYTE_BIT_MASK(A, B) vtstq_u8((A), vdupq_n_u8((uint8_t) (1u << (B))))
 #define V_ROTL8(A, N)         vsliq_n_u8(vshrq_n_u8((A), 8 - (N)), (A), (N))
 
-/* AESE adds its key before SubBytes, so a round is AESE with the previous round key, then AESMC, a pair that cores fuse. */
 #define AES_START(X, K)        (X)
 #define AES_ROUND(X, KPREV, K) vaesmcq_u8(vaeseq_u8((X), (KPREV)))
 #define AES_LAST(X, KPREV, K)  veorq_u8(vaeseq_u8((X), (KPREV)), (K))
 
 #include "one_lane.h"
 
-/* 128-bit words for the Four Russians linear algebra. */
 typedef uint8x16_t W;
 
 #define W_BYTES     16
@@ -117,7 +112,6 @@ typedef uint8x16_t W;
 #define W_LOAD(P)   vld1q_u8((const uint8_t *) (const void *) (P))
 #define W_XOR(A, B) veorq_u8((A), (B))
 
-/* Keccak-f[1600] on two states, one per 64-bit lane. */
 #define KECCAK_LANES 2
 
 #ifdef FAEST_NEON_SHA3

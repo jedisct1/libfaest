@@ -1,5 +1,3 @@
-/* The Keccak impls of x86_keccak_avx512.h, with intrinsics. */
-
 #define KX8_X3(A, B, C)  _mm512_ternarylogic_epi64((A), (B), (C), 0x96)
 #define KX8_CHI(A, B, C) _mm512_ternarylogic_epi64((A), (B), (C), 0xd2)
 #define KX8_ROL(A, N)    _mm512_rol_epi64((A), (N))

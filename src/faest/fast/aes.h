@@ -1,5 +1,3 @@
-/* AES-CTR with 4 * LANES keys, key q * LANES + g in lane g of register q, or in dword q of lane g for the sliced key schedule. */
-
 static FAEST_ALWAYS_INLINE void
 transpose4x32(V *a, V *b, V *c, V *d)
 {
@@ -12,7 +10,6 @@ transpose4x32(V *a, V *b, V *c, V *d)
     *d = V_UNPACKHI64(t1, t3);
 }
 
-/* SubWord of each sliced word, after RotWord if `rot` is set, plus k: the shuffle cancels the ShiftRows of AESENCLAST. */
 static FAEST_ALWAYS_INLINE V
 sub_words(const V t, const int rot, const V k)
 {
@@ -24,15 +21,11 @@ sub_words(const V t, const int rot, const V k)
 
 static const uint8_t aes_rcon[10] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36 };
 
-/*
- * The key schedule is a chain of single words: the last word of each round key, or of each group of six words for AES-192.
- * A step is one shuffle and one AES instruction, and the other words are sums of chain values computed off the chain, which keeps a round key at about 5 cycles of latency.
- */
 #define KS_CHAIN0 8
 
 typedef struct ks_state {
     V z[KS_CHAIN0 + 15];
-    V w[56]; /* AES-192 only */
+    V w[56];
 } ks_state;
 
 #define KS_Z(I) ks->z[KS_CHAIN0 + (I)]
@@ -92,7 +85,7 @@ ks192_group(ks_state *ks, const unsigned n)
     w[0]    = V_XOR(y1, V_XOR(KS_Z(n - 4), KS_Z(n - 5)));
 }
 
-/* Round keys must be computed in order: each one builds on the chain values the previous ones left in ks. */
+/* Call for r = 0, 1, 2, ... in order. */
 static FAEST_ALWAYS_INLINE void
 ks_round_key(const unsigned lambda, ks_state *ks, const unsigned r, V rk[4], const V klo[4],
              const V khi[4])
@@ -128,7 +121,6 @@ ks_round_key(const unsigned lambda, ks_state *ks, const unsigned r, V rk[4], con
     } else {
         unsigned n;
 
-        /* The groups that round key r needs and the previous round keys didn't compute. */
         FAEST_UNROLL
         for (n = (4 * r - 1) / 6 + 1; n <= (4 * r + 3) / 6; n++) {
             ks192_group(ks, n);
@@ -161,14 +153,13 @@ ctr_block(const V ctr0, const unsigned n)
     return V_ADD32(ctr0, V_SET4_32(n, 0, 0, 0));
 }
 
-/* Encrypt counter blocks first to first + n - 1 of every key, expanding the keys on the fly. */
 static FAEST_ALWAYS_INLINE void
 aes_ctr_otf(const unsigned lambda, const V klo[4], const V khi[4], const V ctr0[4],
             const unsigned first, const unsigned n, V out[][4])
 {
     const unsigned rounds = lambda / 32 + 6;
     ks_state       ks;
-    V              rk[2][4]; /* two because the ARM rounds also need the previous round key */
+    V              rk[2][4];
     unsigned       r, b, q;
 
     ks_init(lambda, &ks, klo, khi);

@@ -1,5 +1,3 @@
-/* For CPUs with AVX-512, VAES, VPCLMULQDQ and GFNI, four blocks per register. */
-
 #include "implementations.h"
 
 #ifdef FAEST_X86_IMPLEMENTATIONS
@@ -66,7 +64,6 @@ typedef __m512i V;
                         _mm512_and_si512(_mm512_srli_epi16((A), 8 - (N)),                  \
                                          _mm512_set1_epi8((char) (0xff >> (8 - (N))))))
 
-/* KPREV is only used on ARM, where AESE adds the key first. */
 #    define AES_START(X, K)        _mm512_xor_si512((X), (K))
 #    define AES_ROUND(X, KPREV, K) _mm512_aesenc_epi128((X), (K))
 #    define AES_LAST(X, KPREV, K)  _mm512_aesenclast_epi128((X), (K))
@@ -126,7 +123,6 @@ V_STORE_LANE_PART(uint8_t *p, V v, unsigned g, unsigned n)
     }
 }
 
-/* Lane g of b0 and b1 goes to p + g * stride. */
 static FAEST_ALWAYS_INLINE void
 store_lanes_2(uint8_t *p, const size_t stride, const V b0, const V b1)
 {
@@ -157,7 +153,6 @@ store_lanes_4(uint8_t *p, const size_t stride, const V *b)
     V_STORE(p + 3 * stride, x3);
 }
 
-/* Lane g of b[0], b[1], ... goes to p + g * len, len bytes per lane. */
 #    define HAVE_STORE_LANES 1
 
 static FAEST_ALWAYS_INLINE void
@@ -176,7 +171,7 @@ V_STORE_LANES(uint8_t *p, const V *b, const unsigned len)
                 _mm512_permutex2var_epi64(t01a, _mm512_setr_epi64(0, 1, 2, 3, 8, 9, 4, 5), b[2]));
         V_STORE(p + 64,
                 _mm512_permutex2var_epi64(t01a, _mm512_setr_epi64(6, 7, 10, 11, 0, 0, 0, 0), b[2]));
-        /* The second store leaves junk in its upper half, which this one overwrites. */
+        /* Overwrites junk from the store above: keep this order. */
         _mm256_storeu_si256((__m256i *) (void *) (p + 96), _mm512_castsi512_si256(t01b));
         V_STORE(p + 128, _mm512_permutex2var_epi64(
                              t01b, _mm512_setr_epi64(12, 13, 4, 5, 6, 7, 14, 15), b[2]));
@@ -194,11 +189,6 @@ V_STORE_LANES(uint8_t *p, const V *b, const unsigned len)
     }
 }
 
-/*
- * Lane g of x[b][q] holds block b of leaf 4q + g.
- * The sums stay per lane in `acc` until fold_finish().
- * Blocks from n on are zero padding, so `acc` skips them.
- */
 #    define FOLD_ACC 3
 
 static FAEST_ALWAYS_INLINE void
@@ -234,7 +224,6 @@ fold_finish(const uint8_t *acc, V out[4])
         a2[b] = V_LOAD(acc + 64 * FOLD_ACC * b + 64);
         a3[b] = V_LOAD(acc + 64 * FOLD_ACC * b + 128);
     }
-    /* After the transpositions, register g holds lane g of the four blocks. */
     transpose_lanes(&s[0], &s[1], &s[2], &s[3]);
     transpose_lanes(&a2[0], &a2[1], &a2[2], &a2[3]);
     transpose_lanes(&a3[0], &a3[1], &a3[2], &a3[3]);

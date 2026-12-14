@@ -1,7 +1,4 @@
-/*
- * The linear algebra of VOLECommit without GFNI, with the Method of Four Russians.
- * The matrices are public, so using their bits as table indices doesn't leak anything.
- */
+/* The matrices are public, so their bits can index tables. */
 
 #define LIFT_W     ((FAEST_MAX_ELL + 8 * W_BYTES - 1) / (8 * W_BYTES))
 #define M4R_GROUPS ((FAEST_MAX_DELTA_BITS + 3) / 4)
@@ -11,7 +8,6 @@ typedef struct linalg_work {
     W tables[M4R_GROUPS * 16];
 } linalg_work;
 
-/* Byte planes are only needed with GFNI. */
 static FAEST_ALWAYS_INLINE void
 fast_planes(const faest_params *p, vole_work *wk, const size_t stride)
 {
@@ -26,17 +22,14 @@ m4r_entry(const uint64_t *A, const unsigned dw, const unsigned o, const unsigned
     return 16 * g + (unsigned) ((A[o * dw + g / 16] >> (4 * (g % 16))) & 0xf);
 }
 
-/* Generated offsets are in bytes for 32-byte entries, so that x86 can use them as is. */
+/* Offsets are bytes for 32-byte entries, measured faster on x86. */
 static FAEST_ALWAYS_INLINE W
 m4r_load(const W *tables, const unsigned offset)
 {
     return W_LOAD((const uint8_t *) tables + offset / (32 / W_BYTES));
 }
 
-/*
- * The bits of A beyond ncols must be zero.
- * `offsets`, if not NULL, holds 32 m4r_entry() at o ng + g, like w_crt_m4r.
- */
+/* The bits of A beyond ncols must be zero. */
 static void
 m4r_product(const uint64_t *A, const unsigned dw, const unsigned nrows, const uint8_t *columns,
             const size_t stride, const unsigned ncols, const unsigned nchunks, W *out,
@@ -132,7 +125,6 @@ m4r_lift(const unsigned lambda, const faest_params *p, const uint8_t *columns, c
     }
 }
 
-/* Without GFNI, the space for the byte planes holds the Four Russians tables. */
 #define PLANES_BYTES(p) sizeof(linalg_work)
 
 static FAEST_ALWAYS_INLINE void
@@ -146,7 +138,6 @@ static FAEST_ALWAYS_INLINE void
 fast_gate_labels(const unsigned lambda, const faest_params *p, vole_work *wk, const size_t stride,
                  uint8_t (*labels)[32])
 {
-    /* Labels have lambda bits, so only the first chunks of the columns count. */
     m4r_product(p->tables->g, WORDS(p->delta_bits), p->n_mult, wk->columns, stride, p->delta_bits,
                 (lambda / 8 + W_BYTES - 1) / W_BYTES, (W *) (void *) &labels[0][0],
                 sizeof labels[0] / W_BYTES, ((linalg_work *) (void *) wk->planes)->tables, NULL);
