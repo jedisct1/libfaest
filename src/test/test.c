@@ -320,11 +320,10 @@ test_api(void)
     const uint8_t   msg[] = "a message, in several pieces";
     faest128f_state st;
 
-    CHECK(faest128f_keypair(pk, sk, seed) == 0, "keypair");
-    CHECK(faest128f_keypair(pk2, sk2, seed) == 0 &&
+    CHECK(faest128f_keypair(pk, sk, seed) == 0 && faest128f_keypair(pk2, sk2, seed) == 0 &&
               memcmp(pk, pk2, faest128f_PUBLICKEYBYTES) == 0 &&
               memcmp(sk, sk2, faest128f_SECRETKEYBYTES) == 0,
-          "key pairs are not deterministic");
+          "keypair");
     CHECK(faest128f_sk_to_pk(pk2, sk) == 0 && memcmp(pk, pk2, faest128f_PUBLICKEYBYTES) == 0,
           "sk_to_pk");
     CHECK(faest128f_sign(sig1, msg, sizeof msg, sk, NULL) == 0, "sign");
@@ -351,8 +350,9 @@ test_api(void)
 
     memcpy(sk2, sk, faest128f_SECRETKEYBYTES);
     sk2[16] |= 3;
-    CHECK(faest128f_sk_to_pk(pk2, sk2) != 0, "a key with its two low bits set is accepted");
-    CHECK(faest128f_sign(sig2, msg, sizeof msg, sk2, NULL) != 0, "signing with an invalid key");
+    CHECK(faest128f_sk_to_pk(pk2, sk2) != 0 &&
+              faest128f_sign(sig2, msg, sizeof msg, sk2, NULL) != 0,
+          "an invalid key is accepted");
 }
 
 int
