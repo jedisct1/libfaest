@@ -6,7 +6,7 @@
  *
  * The `s` sets have smaller signatures and the `f` sets are faster.
  * The EM sets use Even-Mansour Rijndael for smaller signatures, at the price of a less studied assumption.
- * Signing and verifying allocate 0.25 to 0.75 MB on the heap, and use up to about 100 KB of stack.
+ * Signing and verifying allocate 0.25 to 0.9 MB on the heap, and use up to about 110 KB of stack.
  * All functions are thread-safe.
  */
 

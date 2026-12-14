@@ -137,7 +137,7 @@ Verification only handles public data, so the portable implementation uses a fas
 The secret parts of the memory used for signing are wiped before the functions return.
 Public data is not wiped.
 
-Signing and verifying allocate a work area of 0.25 to 0.75 MB, and use up to about 100 KB of stack, so threads that sign need stacks of at least 256 KB.
+Signing and verifying allocate a work area of 0.25 to 0.9 MB, and use up to about 110 KB of stack, so threads that sign need stacks of at least 256 KB.
 
 ## License
 
