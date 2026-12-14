@@ -1,7 +1,7 @@
 //! Usage: zig run tools/gen_qs_constants.zig -- src/faest/qs_constants.h
 
 const std = @import("std");
-const assert = std.debug.assert;
+const assert = std.lang.assert;
 const Writer = std.Io.Writer;
 
 const sbox = [9]u8{ 0x05, 0x09, 0xf9, 0x25, 0xf4, 0x01, 0xb5, 0x8f, 0x63 };

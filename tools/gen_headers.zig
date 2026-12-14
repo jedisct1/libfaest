@@ -2,19 +2,21 @@
 
 const std = @import("std");
 
-const sets = [_]struct { []const u8, []const u8, u16, bool, []const u8, u32 }{
-    .{ "faest128s", "FAEST-128s", 128, false, "NIST category 1, small signatures", 4066 },
-    .{ "faest128f", "FAEST-128f", 128, false, "NIST category 1, fast", 5170 },
-    .{ "faest192s", "FAEST-192s", 192, false, "NIST category 3, small signatures", 9410 },
-    .{ "faest192f", "FAEST-192f", 192, false, "NIST category 3, fast", 11738 },
-    .{ "faest256s", "FAEST-256s", 256, false, "NIST category 5, small signatures", 16626 },
-    .{ "faest256f", "FAEST-256f", 256, false, "NIST category 5, fast", 20856 },
-    .{ "faestem128s", "FAEST-EM-128s", 128, true, "NIST category 1, small signatures", 3466 },
-    .{ "faestem128f", "FAEST-EM-128f", 128, true, "NIST category 1, fast", 4170 },
-    .{ "faestem192s", "FAEST-EM-192s", 192, true, "NIST category 3, small signatures", 7874 },
-    .{ "faestem192f", "FAEST-EM-192f", 192, true, "NIST category 3, fast", 9818 },
-    .{ "faestem256s", "FAEST-EM-256s", 256, true, "NIST category 5, small signatures", 14554 },
-    .{ "faestem256f", "FAEST-EM-256f", 256, true, "NIST category 5, fast", 18084 },
+const Set = struct { name: []const u8, label: []const u8, lambda: u16, em: bool, desc: []const u8, sig: u32 };
+
+const sets = [_]Set{
+    .{ .name = "faest128s", .label = "FAEST-128s", .lambda = 128, .em = false, .desc = "NIST category 1, small signatures", .sig = 4066 },
+    .{ .name = "faest128f", .label = "FAEST-128f", .lambda = 128, .em = false, .desc = "NIST category 1, fast", .sig = 5170 },
+    .{ .name = "faest192s", .label = "FAEST-192s", .lambda = 192, .em = false, .desc = "NIST category 3, small signatures", .sig = 9410 },
+    .{ .name = "faest192f", .label = "FAEST-192f", .lambda = 192, .em = false, .desc = "NIST category 3, fast", .sig = 11738 },
+    .{ .name = "faest256s", .label = "FAEST-256s", .lambda = 256, .em = false, .desc = "NIST category 5, small signatures", .sig = 16626 },
+    .{ .name = "faest256f", .label = "FAEST-256f", .lambda = 256, .em = false, .desc = "NIST category 5, fast", .sig = 20856 },
+    .{ .name = "faestem128s", .label = "FAEST-EM-128s", .lambda = 128, .em = true, .desc = "NIST category 1, small signatures", .sig = 3466 },
+    .{ .name = "faestem128f", .label = "FAEST-EM-128f", .lambda = 128, .em = true, .desc = "NIST category 1, fast", .sig = 4170 },
+    .{ .name = "faestem192s", .label = "FAEST-EM-192s", .lambda = 192, .em = true, .desc = "NIST category 3, small signatures", .sig = 7874 },
+    .{ .name = "faestem192f", .label = "FAEST-EM-192f", .lambda = 192, .em = true, .desc = "NIST category 3, fast", .sig = 9818 },
+    .{ .name = "faestem256s", .label = "FAEST-EM-256s", .lambda = 256, .em = true, .desc = "NIST category 5, small signatures", .sig = 14554 },
+    .{ .name = "faestem256f", .label = "FAEST-EM-256f", .lambda = 256, .em = true, .desc = "NIST category 5, fast", .sig = 18084 },
 };
 
 const template =
@@ -104,15 +106,17 @@ const template =
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
+    const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 2) std.process.fatal("usage: gen_headers <output directory>", .{});
-    for (sets) |set| {
-        const n, const label, const lambda, const em, const desc, const sig = set;
-        const block: u32 = if (em) lambda / 8 else 16;
-        const output: u32 = if (em) block else 16 * @divCeil(lambda, 128);
-        try std.Io.Dir.cwd().writeFile(init.io, .{
-            .sub_path = try std.fmt.allocPrint(arena, "{s}/{s}.h", .{ args[1], n }),
-            .data = try std.fmt.allocPrint(arena, template, .{ .n = n, .label = label, .desc = desc, .sk = block + lambda / 8, .pk = block + output, .sig = sig, .noise = lambda / 8 }),
+    const dir = try std.Io.Dir.cwd().openDir(io, args[1], .{});
+    defer dir.close(io);
+    for (sets) |s| {
+        const block: u32 = if (s.em) s.lambda / 8 else 16;
+        const output: u32 = if (s.em) block else 16 * @divCeil(s.lambda, 128);
+        try dir.writeFile(io, .{
+            .sub_path = try arena.print("{s}.h", .{s.name}),
+            .data = try arena.print(template, .{ .n = s.name, .label = s.label, .desc = s.desc, .sk = block + s.lambda / 8, .pk = block + output, .sig = s.sig, .noise = s.lambda / 8 }),
         });
     }
 }

@@ -7,7 +7,7 @@ fn Captures(comptime pattern: []const u8) type {
     return [std.mem.countScalar(u8, pattern, '#') + std.mem.countScalar(u8, pattern, '*')][]const u8;
 }
 
-// `~` is \s*, `@` is \w+, `#` captures [0-9a-f]+, `*` captures [^"]+.
+/// Matches a simplified regex: `~` skips whitespace, `@` skips a word, `#` captures hex digits, and `*` captures everything up to a quote.
 fn match(text: []const u8, pattern: []const u8, captures: [][]const u8) ?usize {
     var i: usize = 0;
     var n: usize = 0;
@@ -52,7 +52,7 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 3) std.process.fatal("usage: gen_test_vectors <zig-faest directory> <output.h>", .{});
 
-    var root = try std.Io.Dir.cwd().openDir(io, args[1], .{});
+    const root = try std.Io.Dir.cwd().openDir(io, args[1], .{});
     defer root.close(io);
     const tv = try root.readFileAlloc(io, "src/faest/test_vectors.zig", arena, .unlimited);
     const faest = try root.readFileAlloc(io, "src/faest.zig", arena, .unlimited);
@@ -60,7 +60,7 @@ pub fn main(init: std.process.Init) !void {
     const message = (try findAll(arena, tv, "pub const message = hex(\"#\")"))[0][0];
     const rho = (try findAll(arena, tv, "pub const rho = hex(\"#\")"))[0][0];
     const entries = try findAll(arena, tv, ".name = \"*\",~.sk = &hex(\"#\"),~.pk = &hex(\"#\"),~.signature_sha256 = hex(\"#\")");
-    var kats: std.StringHashMap([]const u8) = .empty;
+    var kats: std.hash_map.String([]const u8) = .empty;
     for (try findAll(arena, faest, "test \"known answers *\" {~try testKnownAnswers(@, \"#\");")) |kat| {
         try kats.put(arena, kat[0], kat[1]);
     }

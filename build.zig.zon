@@ -1,7 +1,7 @@
 .{
     .name = .faest,
     .version = "0.1.0",
-    .minimum_zig_version = "0.18.0-dev.1770",
+    .minimum_zig_version = "0.18.0-dev.1826",
     .paths = .{ "README.md", "LICENSE", "src", "build.zig", "build.zig.zon" },
     .fingerprint = 0x4eac734d89cd8a5c,
 }

@@ -21,16 +21,16 @@ pub fn main(init: std.process.Init) !void {
     const out = &stdout.interface;
 
     try step(out, "Building libfaest");
-    const prefix = try std.fs.path.join(arena, &.{ work, "libfaest" });
+    const prefix = try Io.Dir.path.join(arena, &.{ work, "libfaest" });
     try run(io, .{ .argv = &.{ "zig", "build", "-Drelease", "-Dwith-benchmark", "--prefix", prefix } });
 
-    const src = env(init, "FAEST_ARCH_OPT_DIR") orelse try std.fs.path.join(arena, &.{ work, "faest-arch-opt" });
+    const src = env(init, "FAEST_ARCH_OPT_DIR") orelse try Io.Dir.path.join(arena, &.{ work, "faest-arch-opt" });
     const have_src = if (cwd.statFile(io, src, .{})) |stat| stat.kind == .directory else |_| false;
     if (!have_src) {
         try step(out, "Cloning faest-arch-opt");
         try run(io, .{ .argv = &.{ "git", "clone", "--depth", "1", "https://github.com/faest-sign/faest-arch-opt.git", src } });
     }
-    const bench = try std.fs.path.join(arena, &.{ src, "build_compare/test/bench" });
+    const bench = try Io.Dir.path.join(arena, &.{ src, "build_compare/test/bench" });
     cwd.access(io, bench, .{ .execute = true }) catch {
         try step(out, "Building faest-arch-opt");
         try run(io, .{ .argv = &.{ "meson", "setup", "build_compare", "--buildtype=release", "-Db_lto=true", "-Doptimization=3" }, .cwd = .{ .path = src }, .stdout = .ignore });
@@ -38,21 +38,23 @@ pub fn main(init: std.process.Init) !void {
     };
 
     try step(out, "Running libfaest");
-    const libfaest_path = try std.fs.path.join(arena, &.{ work, "libfaest.txt" });
+    const libfaest_path = try Io.Dir.path.join(arena, &.{ work, "libfaest.txt" });
     const libfaest_file = try cwd.createFile(io, libfaest_path, .{});
     defer libfaest_file.close(io);
-    const benchmark = try std.fs.path.join(arena, &.{ prefix, "bin/faest-benchmark" });
+    const benchmark = try Io.Dir.path.join(arena, &.{ prefix, "bin/faest-benchmark" });
     try run(io, .{ .argv = try std.mem.concat(arena, []const u8, &.{ pin, &.{ benchmark, "all", samples } }), .stdout = .{ .file = libfaest_file } });
 
     try step(out, "Running faest-arch-opt");
     var arch_opt: Io.Writer.Allocating = .init(arena);
     for ([_][]const u8{ "sign", "verify" }) |op| {
-        const filter = try std.fmt.allocPrint(arena, "bench {s} - v3::*", .{op});
+        const filter = try arena.print("bench {s} - v3::*", .{op});
         const argv = try std.mem.concat(arena, []const u8, &.{ pin, &.{ bench, filter, "--benchmark-samples", samples } });
         const result = try std.process.run(arena, io, .{ .argv = argv });
+        try Io.File.stderr().writeStreamingAll(io, result.stderr);
+        if (!result.term.eql(.success)) std.process.fatal("{s} {f}", .{ bench, result.term });
         try extract(&arch_opt.writer, op, result.stdout);
     }
-    try cwd.writeFile(io, .{ .sub_path = try std.fs.path.join(arena, &.{ work, "arch-opt.txt" }), .data = arch_opt.written() });
+    try cwd.writeFile(io, .{ .sub_path = try Io.Dir.path.join(arena, &.{ work, "arch-opt.txt" }), .data = arch_opt.written() });
 
     const libfaest = try cwd.readFileAlloc(io, libfaest_path, arena, .unlimited);
     try out.print("\n{s}\n", .{std.mem.sliceTo(libfaest, '\n')});
@@ -61,7 +63,7 @@ pub fn main(init: std.process.Init) !void {
     try out.flush();
 }
 
-pub fn extract(out: *Io.Writer, op: []const u8, raw: []const u8) !void {
+fn extract(out: *Io.Writer, op: []const u8, raw: []const u8) !void {
     var name: []const u8 = "";
     var lines = std.mem.splitScalar(u8, raw, '\n');
     while (lines.next()) |line| {
@@ -77,14 +79,14 @@ pub fn extract(out: *Io.Writer, op: []const u8, raw: []const u8) !void {
 const Times = struct { sign: ?f64 = null, verify: ?f64 = null };
 const Sets = std.array_hash_map.String(Times);
 
-pub fn printTable(arena: Allocator, out: *Io.Writer, arch_opt: []const u8, libfaest: []const u8) !void {
+fn printTable(arena: Allocator, out: *Io.Writer, arch_opt: []const u8, libfaest: []const u8) !void {
     var theirs: Sets = .empty;
     var lines = std.mem.tokenizeScalar(u8, arch_opt, '\n');
     while (lines.next()) |line| {
         const f = fields(4, line);
         const name = try std.mem.replaceOwned(u8, arena, std.mem.cutPrefix(u8, f[0], "v3::") orelse f[0], "_", "");
         const value = std.fmt.parseFloat(f64, f[2]) catch continue;
-        const us = if (std.mem.eql(u8, f[3], "ms")) value * 1000 else if (std.mem.eql(u8, f[3], "ns")) value / 1000 else value;
+        const us = if (std.mem.eql(u8, f[3], "ms")) value * std.time.us_per_ms else if (std.mem.eql(u8, f[3], "ns")) value / std.time.ns_per_us else value;
         try record(arena, &theirs, name, f[1], us);
     }
 
@@ -128,7 +130,7 @@ fn env(init: std.process.Init, name: []const u8) ?[]const u8 {
 fn onPath(init: std.process.Init, program: []const u8) !bool {
     var dirs = std.mem.splitScalar(u8, init.environ_map.get("PATH") orelse "", ':');
     while (dirs.next()) |dir| {
-        const path = try std.fs.path.join(init.arena.allocator(), &.{ dir, program });
+        const path = try Io.Dir.path.join(init.arena.allocator(), &.{ dir, program });
         Io.Dir.cwd().access(init.io, path, .{ .execute = true }) catch continue;
         return true;
     }

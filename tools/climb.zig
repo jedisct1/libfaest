@@ -67,7 +67,7 @@ const Bench = struct {
         const cwd = Io.Dir.cwd();
         try cwd.createDirPath(io, b.dir);
         {
-            var file = try cwd.createFile(io, b.v_s, .{});
+            const file = try cwd.createFile(io, b.v_s, .{});
             defer file.close(io);
             var buf: [4096]u8 = undefined;
             var fw = file.writer(io, &buf);
@@ -83,14 +83,12 @@ const Bench = struct {
         };
         try run(io, &.{ "gcc", "-no-pie", b.v_s, b.h_o, "-o", b.exe });
 
-        var child = try std.process.spawn(io, .{ .argv = &.{ "taskset", "-c", b.core, b.exe }, .stdout = .pipe });
-        defer child.kill(io);
-        var buf: [256]u8 = undefined;
-        var reader = child.stdout.?.readerStreaming(io, &buf);
-        const out = try reader.interface.allocRemaining(b.gpa, .unlimited);
-        defer b.gpa.free(out);
-        if (!(try child.wait(io)).eql(.success)) return error.CommandFailed;
-        var it = std.mem.tokenizeAny(u8, out, " \t\r\n");
+        const result = try std.process.run(b.gpa, io, .{ .argv = &.{ "taskset", "-c", b.core, b.exe } });
+        defer b.gpa.free(result.stdout);
+        defer b.gpa.free(result.stderr);
+        try Io.File.stderr().writeStreamingAll(io, result.stderr);
+        if (!result.term.eql(.success)) return error.CommandFailed;
+        var it = std.mem.tokenizeAny(u8, result.stdout, " \t\r\n");
         for (times) |*t| t.* = try std.fmt.parseFloat(f64, it.next() orelse return error.MissingTime);
     }
 };
@@ -123,19 +121,17 @@ fn mutate(rng: std.Random, deps: []const asm_x8.Set, cur: []const u8, out: []u8)
 }
 
 fn save(io: Io, path: []const u8, time: f64, order: []const u8) !void {
-    var file = try Io.Dir.cwd().createFile(io, path, .{});
+    const file = try Io.Dir.cwd().createFile(io, path, .{});
     defer file.close(io);
     var buf: [1024]u8 = undefined;
     var fw = file.writer(io, &buf);
-    const w = &fw.interface;
-    try w.print("[{d:.1}, [", .{time});
-    for (order, 0..) |op, i| try w.print("{s}{d}", .{ if (i == 0) "" else ", ", op });
-    try w.writeAll("]]");
-    try w.flush();
+    try std.json.Stringify.value(.{ time, order }, .{ .emit_strings_as_arrays = true }, &fw.interface);
+    try fw.interface.flush();
 }
 
 fn seconds(io: Io, since: Io.Timestamp) f64 {
-    return @as(f64, @floatFromInt(since.untilNow(io, .awake).nanoseconds)) / std.time.ns_per_s;
+    const ns: f64 = @floatFromInt(since.untilNow(io, .awake).nanoseconds);
+    return ns / std.time.ns_per_s;
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -150,19 +146,19 @@ pub fn main(init: std.process.Init) !void {
 
     const round: Round = try .init(gpa);
     defer round.deinit(gpa);
-    const dir = try std.fmt.allocPrint(arena, "climb_x8_{s}", .{core});
+    const dir = try arena.print("climb_x8_{s}", .{core});
     const bench: Bench = .{
         .io = io,
         .gpa = gpa,
         .round = round,
         .core = core,
         .dir = dir,
-        .v_s = try std.fmt.allocPrint(arena, "{s}/v.s", .{dir}),
-        .h_c = try std.fmt.allocPrint(arena, "{s}/h.c", .{dir}),
-        .h_o = try std.fmt.allocPrint(arena, "{s}/h.o", .{dir}),
-        .exe = try std.fmt.allocPrint(arena, "{s}/v", .{dir}),
+        .v_s = try Io.Dir.path.join(arena, &.{ dir, "v.s" }),
+        .h_c = try Io.Dir.path.join(arena, &.{ dir, "h.c" }),
+        .h_o = try Io.Dir.path.join(arena, &.{ dir, "h.o" }),
+        .exe = try Io.Dir.path.join(arena, &.{ dir, "v" }),
     };
-    const best_path = try std.fmt.allocPrint(arena, "best_x8_{s}.json", .{core});
+    const best_path = try arena.print("best_x8_{s}.json", .{core});
 
     var stdout_buf: [256]u8 = undefined;
     var stdout: Io.File.Writer = .init(.stdout(), io, &stdout_buf);

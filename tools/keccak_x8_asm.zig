@@ -1,10 +1,12 @@
+//! One round of the 8-way AVX-512 Keccak, as a list of instructions we can reorder and print as assembly.
+
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
-pub const Set = std.StaticBitSet(128);
+pub const Set = std.bit_set.Static(128);
 
-// rot[x][y]
+/// Lane rotation amounts, indexed as rot[x][y].
 const rot = [5][5]u8{
     .{ 0, 36, 3, 41, 18 },
     .{ 1, 44, 10, 45, 2 },
@@ -26,8 +28,7 @@ const t1 = 31;
 
 pub const Op = struct {
     kind: Kind,
-    /// rol: the rotation. chi: which operand is in dst.
-    n: u8,
+    n: u8, // the rotation amount for rol, or which operand is in dst for chi
     dst: u8,
     srcs: [3]u8,
     nsrcs: usize,
@@ -160,8 +161,7 @@ const PlanOp = union(enum) {
     chi: struct { k: u8, dst: u8, srcs: [3]u8 },
 };
 
-// Per register: input 0-4, output 5-9, or empty.
-const State = [7]u8;
+const State = [7]u8; // what each register holds: input lane 0-4, output lane 5-9, or empty
 const empty = 10;
 
 fn chiPlan(gpa: Allocator, off: usize) ![]PlanOp {
@@ -169,7 +169,7 @@ fn chiPlan(gpa: Allocator, off: usize) ![]PlanOp {
     const Search = struct {
         gpa: Allocator,
         nodes: std.ArrayList(Node) = .empty,
-        seen: std.AutoHashMapUnmanaged(State, void) = .empty,
+        seen: std.hash_map.Auto(State, void) = .empty,
 
         fn push(s: *@This(), state: State, parent: usize, op: PlanOp) !void {
             if ((try s.seen.getOrPut(s.gpa, state)).found_existing) return;
@@ -208,14 +208,14 @@ fn chiPlan(gpa: Allocator, off: usize) ![]PlanOp {
             needed[(x + k) % 5] = true;
         };
         const missing = for (0..5) |v| {
-            if (needed[v] and std.mem.indexOfScalar(u8, &st, @intCast(v)) == null) break true;
+            if (needed[v] and std.mem.findScalar(u8, &st, @intCast(v)) == null) break true;
         } else false;
         if (missing or node.depth > 11) continue;
 
         for (0..5) |x| {
             if (done[x]) continue;
             var srcs: [3]u8 = undefined;
-            for (&srcs, 0..) |*s, j| s.* = @intCast(std.mem.indexOfScalar(u8, &st, @intCast((x + j) % 5)).?);
+            for (&srcs, 0..) |*s, j| s.* = @intCast(std.mem.findScalar(u8, &st, @intCast((x + j) % 5)).?);
             for (0..3) |k| {
                 for (st, 0..) |v, d| if (v == (x + k) % 5) {
                     var s = srcs;

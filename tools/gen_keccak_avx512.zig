@@ -46,6 +46,7 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
+    if (args.len != 3) std.process.fatal("usage: gen_keccak_avx512 <order.json> <output.h>", .{});
     const json = try std.Io.Dir.cwd().readFileAlloc(io, args[1], arena, .unlimited);
     const order = (try std.json.parseFromSliceLeaky(struct { f64, []u8 }, arena, json, .{}))[1];
     const round: Round = try .init(gpa);

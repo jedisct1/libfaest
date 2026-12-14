@@ -1,7 +1,7 @@
 //! Usage: zig run tools/gen_tables.zig -- <crt_tables.zig> <output.c>
 
 const std = @import("std");
-const assert = std.debug.assert;
+const assert = std.lang.assert;
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
@@ -23,11 +23,11 @@ const Tables = struct { f: []u64, g: []u64, w_tree: []u64, w_gate: []u64 };
 const Poly = u256;
 
 fn words(bits: usize) usize {
-    return (bits + 63) / 64;
+    return @divCeil(bits, 64);
 }
 
 fn degree(a: Poly) usize {
-    return @bitSizeOf(Poly) - 1 - @clz(a);
+    return std.math.log2_int(Poly, a);
 }
 
 fn mul(a: Poly, b: Poly) Poly {
@@ -99,8 +99,8 @@ fn lift(arena: Allocator, lambda: usize, tau: usize, w_grind: usize) !Lift {
 }
 
 fn gfniBlocks(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits: usize) ![]u64 {
-    const in_bytes = (in_bits + 7) / 8;
-    const blocks = try arena.alloc(u64, (out_bits + 7) / 8 * in_bytes);
+    const in_bytes = @divCeil(in_bits, 8);
+    const blocks = try arena.alloc(u64, @divCeil(out_bits, 8) * in_bytes);
     for (blocks, 0..) |*q, k| {
         const o = k / in_bytes;
         const g = k % in_bytes;
@@ -108,19 +108,19 @@ fn gfniBlocks(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits: u
         for (0..8) |i| {
             const r = 8 * o + i;
             if (r >= out_bits) break;
-            const byte: u8 = @truncate(matrix[r * words(in_bits) + g / 8] >> @intCast(8 * (g % 8)));
-            q.* |= @as(u64, byte) << @intCast(8 * (7 - i));
+            const byte = (matrix[r * words(in_bits) + g / 8] >> @intCast(8 * (g % 8))) & 0xff;
+            q.* |= byte << @intCast(8 * (7 - i));
         }
     }
     return blocks;
 }
 
-// gfni_matvec10 loads 8 blocks at a time, hence the zero padding.
+/// gfni_matvec10 loads 8 blocks at a time, hence the zero padding.
 fn gfniBlocksBy8(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits: usize) ![]u64 {
-    const in_bytes = (in_bits + 7) / 8;
-    const out_bytes = (out_bits + 7) / 8;
+    const in_bytes = @divCeil(in_bits, 8);
+    const out_bytes = @divCeil(out_bits, 8);
     const blocks = try gfniBlocks(arena, matrix, out_bits, in_bits);
-    const grouped = try arena.alloc(u64, (out_bytes + 7) / 8 * in_bytes * 8);
+    const grouped = try arena.alloc(u64, @divCeil(out_bytes, 8) * in_bytes * 8);
     for (grouped, 0..) |*q, k| {
         const o = k / (8 * in_bytes) * 8 + k % 8;
         q.* = if (o < out_bytes) blocks[o * in_bytes + (k / 8) % in_bytes] else 0;
@@ -129,7 +129,7 @@ fn gfniBlocksBy8(arena: Allocator, matrix: []const u64, out_bits: usize, in_bits
 }
 
 fn m4rOffsets(arena: Allocator, matrix: []const u64, rows: usize, cols: usize) ![]u16 {
-    const ng = (cols + 3) / 4;
+    const ng = @divCeil(cols, 4);
     const offsets = try arena.alloc(u16, rows * ng);
     for (offsets, 0..) |*off, k| {
         const o = k / ng;
@@ -156,7 +156,7 @@ fn block(text: []const u8, name: []const u8) ![]const u8 {
 
 fn table(arena: Allocator, body: []const u8, name: []const u8) ![]u64 {
     var buf: [64]u8 = undefined;
-    const head = try std.fmt.bufPrint(&buf, "const {s} = [_]u64{{", .{name});
+    const head = try std.mem.print(&buf, "const {s} = [_]u64{{", .{name});
     _, const rest = std.mem.cut(u8, body, head) orelse return error.Parse;
     const list, _ = std.mem.cut(u8, rest, "};") orelse return error.Parse;
     var values: std.ArrayList(u64) = .empty;
@@ -187,7 +187,7 @@ fn emitArray(w: *Writer, comptime T: type, set: []const u8, name: []const u8, va
 fn emitSet(arena: Allocator, w: *Writer, text: []const u8, s: Set) !void {
     const body = try block(text, s.name);
     var t: Tables = undefined;
-    inline for (comptime std.meta.fieldNames(Tables)) |field| {
+    inline for (@typeInfo(Tables).@"struct".field_names) |field| {
         @field(t, field) = try table(arena, body, field);
     }
     const delta_bits = s.lambda - s.w_grind;
@@ -197,7 +197,7 @@ fn emitSet(arena: Allocator, w: *Writer, text: []const u8, s: Set) !void {
     assert(t.w_gate.len == s.lambda * words(s.n_mult));
     const l = try lift(arena, s.lambda, s.tau, s.w_grind);
 
-    inline for (comptime std.meta.fieldNames(Tables)) |field| {
+    inline for (@typeInfo(Tables).@"struct".field_names) |field| {
         try emitArray(w, u64, s.name, field, @field(t, field));
     }
     try emitArray(w, u64, s.name, "w_crt", l.w_crt);

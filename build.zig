@@ -25,7 +25,7 @@ const c_flags: []const []const u8 = &.{"-std=c99"};
 fn cModule(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.Optimize,
+    optimize: std.lang.Optimize,
     files: []const []const u8,
     flags: []const []const u8,
 ) *std.Build.Module {
@@ -42,7 +42,7 @@ fn cModule(
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .fast });
-    const linkage = b.option(std.builtin.LinkMode, "linkage", "Link mode") orelse .static;
+    const linkage = b.option(std.lang.LinkMode, "linkage", "Link mode") orelse .static;
     const with_benchmark = b.option(bool, "with-benchmark", "Build the benchmark") orelse false;
     const version = std.SemanticVersion.parse(@import("build.zig.zon").version) catch unreachable;
 
@@ -61,28 +61,26 @@ pub fn build(b: *std.Build) void {
         .source_dir = b.path("src/include"),
     });
 
-    // The tests call internal functions, so they can't link the library.
     const tests = b.addExecutable(.{
         .name = "faest-test",
-        .root_module = cModule(b, target, optimize, &(source_files ++ [_][]const u8{"src/test/test.c"}), c_flags),
+        .root_module = cModule(b, target, optimize, &(source_files ++ [_][]const u8{"src/test/test.c"}), c_flags), // the tests call internal functions, so they can't just link the library
     });
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the tests").dependOn(&run_tests.step);
 
-    // valgrind can't run AVX-512, and only optimized code ships.
     const ct_flags: []const []const u8 = &.{ "-std=c99", "-DFAEST_CTGRIND", "-DFAEST_POISON_WORK" };
     const ct = b.addExecutable(.{
         .name = "faest-ct",
         .root_module = cModule(
             b,
-            b.resolveTargetQuery(.{ .cpu_model = .baseline }),
-            if (optimize == .debug) .fast else optimize,
+            b.resolveTargetQuery(.{ .cpu_model = .baseline }), // valgrind can't run AVX-512
+            if (optimize == .debug) .fast else optimize, // only optimized code ships
             &(source_files ++ [_][]const u8{"src/test/ct.c"}),
             ct_flags,
         ),
     });
     const run_ct = b.addSystemCommand(&.{ "valgrind", "-q", "--error-exitcode=1", "--track-origins=yes" });
-    run_ct.addArtifactArg(ct);
+    run_ct.addArtifactArg2(ct, .{});
     b.step("ctgrind", "Check under valgrind that no branch or address depends on secrets").dependOn(&run_ct.step);
 
     if (with_benchmark) {
