@@ -109,37 +109,3 @@ Every parameter set has the same functions, with its own prefix and sizes: see `
 
 A FAEST secret key is the input of the one-way function followed by an AES key whose two low bits must not both be set.
 Keys from `faestXXX_keypair()` are always valid; for keys that come from elsewhere, `faestXXX_sk_to_pk()`, `faestXXX_sign()` and `faestXXX_sign_init()` return -1 when they are not.
-
-## Supported CPUs
-
-The library uses the AES and carry-less multiplication instructions of the CPU when it has them:
-
-| Implementation | Needs | For example |
-| --- | --- | --- |
-| `avx512` | AVX-512 (F, BW, DQ, VL, VBMI, VBMI2), VAES, VPCLMULQDQ, GFNI | Zen 4 and later, Ice Lake and later |
-| `vaes_avx2` | AVX2, VAES, VPCLMULQDQ | Zen 3, Alder Lake and later |
-| `aesni_avx512` | AVX-512 (F, BW, DQ, VL), AES-NI, PCLMULQDQ | Skylake-SP, Cascade Lake |
-| `aesni` | AVX2, AES-NI, PCLMULQDQ | Haswell to Comet Lake, Zen 1 and 2 |
-| `neon_sha3` | ARMv8 AES, PMULL and SHA3 | Apple M1 and later, Graviton 3 and later |
-| `neon_aes` | ARMv8 AES and PMULL | Graviton 2, Cortex-A72 to A78 |
-| `soft` | nothing | everything else |
-
-The fast implementations need GCC or Clang.
-
-## Security
-
-Key generation and signing run in constant time on every implementation: no branch or memory address depends on secret data.
-AES runs on the CPU's instructions or on a bitsliced circuit, and secret bits select values through masks.
-`zig build ctgrind` checks this with valgrind.
-
-Verification only handles public data, so the portable implementation uses a faster table-based AES there.
-
-The secret parts of the memory used for signing are wiped before the functions return.
-Public data is not wiped.
-
-Signing and verifying allocate a work area of 0.25 to 0.9 MB, and use up to about 110 KB of stack, so threads that sign need stacks of at least 256 KB.
-
-## License
-
-MIT.
-The software AES of the portable implementation comes from libsodium (ISC license).
