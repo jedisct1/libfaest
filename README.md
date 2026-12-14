@@ -7,6 +7,7 @@ It supports all the parameter sets, picks the fastest code for the CPU at runtim
 ## Parameter sets
 
 Sizes are in bytes.
+
 The `s` variants have smaller signatures, the `f` variants sign and verify faster, and the `em` variants (Even-Mansour) are faster still, with smaller signatures.
 
 | Variant       | NIST level | Public key | Secret key | Signature |
@@ -31,7 +32,8 @@ The `s` variants have smaller signatures, the `f` variants sign and verify faste
 ![Post-quantum signatures](img/pq-signatures.svg)
 
 Mean times over distinct messages, for the fastest variant of each scheme.
-Sources: [zig-faest](https://github.com/jedisct1/zig-faest), [faest-arch-opt](https://github.com/faest-sign/faest-arch-opt), [faest](https://crates.io/crates/faest), [pqov](https://github.com/pqov/pqov), [fn-dsa](https://crates.io/crates/fn-dsa) and [ml-dsa](https://crates.io/crates/ml-dsa).
+
+Benchmarked implementations (for UOV, FN-DSA and ML-DSA I chose the fastest implementation I could find): [zig-faest](https://github.com/jedisct1/zig-faest), [faest-arch-opt](https://github.com/faest-sign/faest-arch-opt), [faest](https://crates.io/crates/faest), [pqov](https://github.com/pqov/pqov), [fn-dsa](https://crates.io/crates/fn-dsa) and [ml-dsa](https://crates.io/crates/ml-dsa).
 
 ## Building
 
@@ -42,8 +44,8 @@ zig build -Drelease
 ```
 
 The library and the headers go to `zig-out`.
+
 Add `-Dlinkage=dynamic` for a shared library.
-`zig build test -Drelease` runs the tests.
 
 With CMake:
 
@@ -60,6 +62,7 @@ You can also add the `.c` files of `src` to your own project, with `src/include`
 ## Usage
 
 Include `<faest.h>`.
+
 The library picks its implementation when it is loaded; `faest_init()` does it explicitly, and `faest_implementation_name()` tells which one it uses.
 
 ```c
@@ -93,18 +96,31 @@ For a message that comes in pieces:
 ```c
 faest128f_state st;
 
-if (faest128f_sign_init(&st, sk) != 0) { /* the key is not valid */ }
+if (faest128f_sign_init(&st, sk) != 0) {
+    /* the key is not valid */
+}
+
 faest128f_sign_update(&st, part1, part1_len);
+
 faest128f_sign_update(&st, part2, part2_len);
-if (faest128f_sign_final(&st, sig, NULL) != 0) { /* out of memory */ }
+
+if (faest128f_sign_final(&st, sig, NULL) != 0) {
+    /* out of memory */
+}
 
 faest128f_verify_init(&st, pk);
+
 faest128f_verify_update(&st, part1, part1_len);
+
 faest128f_verify_update(&st, part2, part2_len);
-if (faest128f_verify_final(&st, sig) != 0) { /* invalid signature */ }
+
+if (faest128f_verify_final(&st, sig) != 0) {
+    /* invalid signature */
+}
 ```
 
 Every parameter set has the same functions, with its own prefix and sizes: see `src/include/faest128f.h` for the documentation of each one.
 
 A FAEST secret key is the input of the one-way function followed by an AES key whose two low bits must not both be set.
+
 Keys from `faestXXX_keypair()` are always valid; for keys that come from elsewhere, `faestXXX_sk_to_pk()`, `faestXXX_sign()` and `faestXXX_sign_init()` return -1 when they are not.
