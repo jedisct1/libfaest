@@ -4,7 +4,7 @@ A fast C implementation of [FAEST](https://faest.info) 3.0, the post-quantum sig
 
 It supports all the parameter sets, picks the fastest code for the CPU at runtime, and has a small, simple API.
 
-FAEST is a [third-round candidate](https://csrc.nist.gov/projects/pqc-dig-sig/round-3-additional-signatures) in NIST's search for additional post-quantum signatures.
+Like UOV, FAEST is a [third-round candidate](https://csrc.nist.gov/projects/pqc-dig-sig/round-3-additional-signatures) in NIST's search for additional post-quantum signatures.
 
 Its public keys are just 32 to 64 bytes, and it can sign much faster than hash-based signature schemes.
 
