@@ -96,6 +96,21 @@ const template =
     \\FAEST_WARN_UNUSED_RESULT
     \\int {[n]s}_verify_final({[n]s}_state *st, const uint8_t *sig);
     \\
+    \\/* Like {[n]s}_sign(), but hashes the message with TurboSHAKE, which is faster for long messages. */
+    \\FAEST_WARN_UNUSED_RESULT
+    \\int {[n]s}_sign_turboshake(uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *sk, const uint8_t *noise);
+    \\
+    \\/* Like {[n]s}_verify(), for signatures made with {[n]s}_sign_turboshake(). */
+    \\FAEST_WARN_UNUSED_RESULT
+    \\int {[n]s}_verify_turboshake(const uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *pk);
+    \\
+    \\/* Streaming version of {[n]s}_sign_turboshake(): continue with the usual {[n]s}_sign_update() and {[n]s}_sign_final(). */
+    \\FAEST_WARN_UNUSED_RESULT
+    \\int {[n]s}_sign_init_turboshake({[n]s}_state *st, const uint8_t *sk);
+    \\
+    \\/* Streaming version of {[n]s}_verify_turboshake(): continue with the usual {[n]s}_verify_update() and {[n]s}_verify_final(). */
+    \\void {[n]s}_verify_init_turboshake({[n]s}_state *st, const uint8_t *pk);
+    \\
     \\#ifdef __cplusplus
     \\}}
     \\#endif

@@ -74,6 +74,21 @@ void faest256f_verify_update(faest256f_state *st, const uint8_t *m, size_t mlen)
 FAEST_WARN_UNUSED_RESULT
 int faest256f_verify_final(faest256f_state *st, const uint8_t *sig);
 
+/* Like faest256f_sign(), but hashes the message with TurboSHAKE, which is faster for long messages. */
+FAEST_WARN_UNUSED_RESULT
+int faest256f_sign_turboshake(uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *sk, const uint8_t *noise);
+
+/* Like faest256f_verify(), for signatures made with faest256f_sign_turboshake(). */
+FAEST_WARN_UNUSED_RESULT
+int faest256f_verify_turboshake(const uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *pk);
+
+/* Streaming version of faest256f_sign_turboshake(): continue with the usual faest256f_sign_update() and faest256f_sign_final(). */
+FAEST_WARN_UNUSED_RESULT
+int faest256f_sign_init_turboshake(faest256f_state *st, const uint8_t *sk);
+
+/* Streaming version of faest256f_verify_turboshake(): continue with the usual faest256f_verify_update() and faest256f_verify_final(). */
+void faest256f_verify_init_turboshake(faest256f_state *st, const uint8_t *pk);
+
 #ifdef __cplusplus
 }
 #endif

@@ -306,6 +306,57 @@ test_known_answers(void)
 }
 
 static void
+test_turboshake_vectors(void)
+{
+    static const struct {
+        unsigned    lambda;
+        size_t      inlen;
+        size_t      outlen;
+        const char *tail_hex;
+    } cases[] = {
+        { 128, 0, 32, "1e415f1c5983aff2169217277d17bb538cd945a397ddec541f1ce41af2c1b74c" },
+        { 128, 167, 32, "895e142c96269722e14958a4e74055b823472e3a10139241a1a76ec968a4d509" },
+        { 128, 168, 32, "ed5bf22a6a67e3cfe1d1f974a9dee10da9da2fe264f55359ec56c16541ac5456" },
+        { 128, 512, 200, "67b0149911c892a2c64a579a6e14be52f04319e9073c5b865d6280bc5ea1dd67" },
+        { 256, 0, 64,
+          "367a329dafea871c7802ec67f905ae13c57695dc2c6663c61035f59a18f8e7db"
+          "11edc0e12e91ea60eb6b32df06dd7f002fbafabb6e13ec1cc20d995547600db0" },
+        { 256, 135, 64,
+          "5668caf6d93dccbdd324711e3696c5b16b0be1184e3a1c9e0cfe6d0229d7b242"
+          "8ccc694d4407f1dafb514f50c26f6a6fe8d1a2c09449413f7eeb3579be011e71" },
+        { 256, 136, 64,
+          "af5803695cea12bf3775af89d2d178f8cc846140b4a029ecca85f3ece9f50f30"
+          "753a6687d226f3db8bf0823cce510553c56832a87240a4b3bfab340a7a5df352" },
+        { 256, 512, 200, "3c37646d0349e201f651b50bbc64d875b8ab00f559ec51017feafef9bbb9cff9" },
+    };
+    uint8_t  msg[512], out[200], want[64];
+    unsigned i, pieces;
+
+    for (i = 0; i < sizeof msg; i++) {
+        msg[i] = (uint8_t) (i % 251);
+    }
+    for (i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        const size_t inlen = cases[i].inlen, outlen = cases[i].outlen;
+        const size_t n = unhex(want, cases[i].tail_hex);
+
+        for (pieces = 0; pieces < 2; pieces++) {
+            faest_hash_state h;
+            size_t           pos, len, step = pieces ? 1 : inlen;
+
+            faest_hash_init_turboshake(&h, cases[i].lambda);
+            for (pos = 0; pos < inlen; pos += len, step += 6) {
+                len = inlen - pos < step ? inlen - pos : step;
+                faest_hash_update(&h, msg + pos, len);
+            }
+            faest_hash_final_plain(&h);
+            faest_hash_squeeze(&h, out, outlen);
+            CHECK(memcmp(out + outlen - n, want, n) == 0, "turboshake vector %u%s", i,
+                  pieces ? ", in pieces" : "");
+        }
+    }
+}
+
+static void
 test_api(void)
 {
     static uint8_t  sig1[faest128f_SIGBYTES], sig2[faest128f_SIGBYTES];
@@ -342,6 +393,12 @@ test_api(void)
     faest128f_verify_update(&st, msg + 7, sizeof msg - 7);
     CHECK(faest128f_verify_final(&st, sig1) == 0, "streaming verification");
 
+    CHECK(faest128f_sign_turboshake(sig2, msg, sizeof msg, sk, NULL) == 0 &&
+              faest128f_verify_turboshake(sig2, msg, sizeof msg, pk) == 0,
+          "turboshake signature");
+    CHECK(faest128f_verify(sig2, msg, sizeof msg, pk) != 0,
+          "a turboshake signature verifies as a regular one");
+
     memcpy(sk2, sk, faest128f_SECRETKEYBYTES);
     sk2[16] |= 3;
     CHECK(faest128f_sk_to_pk(pk2, sk2) != 0 &&
@@ -370,6 +427,8 @@ main(void)
     faest_current_implementation = best;
     printf("known answers, %s\n", best->name);
     test_known_answers();
+    printf("turboshake vectors\n");
+    test_turboshake_vectors();
     printf("public API\n");
     test_api();
     printf("%s\n", failures == 0 ? "all tests passed" : "FAILED");

@@ -4,13 +4,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define faest_keccakf_pick     libfaest_keccakf_pick
-#define faest_hash_init        libfaest_hash_init
-#define faest_hash_update      libfaest_hash_update
-#define faest_hash_final       libfaest_hash_final
-#define faest_hash_squeeze     libfaest_hash_squeeze
-#define faest_hash_final_plain libfaest_hash_final_plain
-#define faest_hash             libfaest_hash
+#define faest_keccakf_pick         libfaest_keccakf_pick
+#define faest_hash_init            libfaest_hash_init
+#define faest_hash_init_turboshake libfaest_hash_init_turboshake
+#define faest_hash_update          libfaest_hash_update
+#define faest_hash_final           libfaest_hash_final
+#define faest_hash_squeeze         libfaest_hash_squeeze
+#define faest_hash_final_plain     libfaest_hash_final_plain
+#define faest_hash                 libfaest_hash
 
 extern const uint64_t faest_keccak_rc[24];
 
@@ -18,11 +19,14 @@ void faest_keccakf_pick(void);
 
 typedef struct faest_hash_state {
     uint64_t st[25];
+    void (*permute)(uint64_t st[25]);
     unsigned rate;
     unsigned pos;
 } faest_hash_state;
 
 void faest_hash_init(faest_hash_state *h, unsigned lambda);
+
+void faest_hash_init_turboshake(faest_hash_state *h, unsigned lambda);
 
 void faest_hash_update(faest_hash_state *h, const uint8_t *in, size_t len);
 

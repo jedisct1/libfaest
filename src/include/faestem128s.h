@@ -74,6 +74,21 @@ void faestem128s_verify_update(faestem128s_state *st, const uint8_t *m, size_t m
 FAEST_WARN_UNUSED_RESULT
 int faestem128s_verify_final(faestem128s_state *st, const uint8_t *sig);
 
+/* Like faestem128s_sign(), but hashes the message with TurboSHAKE, which is faster for long messages. */
+FAEST_WARN_UNUSED_RESULT
+int faestem128s_sign_turboshake(uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *sk, const uint8_t *noise);
+
+/* Like faestem128s_verify(), for signatures made with faestem128s_sign_turboshake(). */
+FAEST_WARN_UNUSED_RESULT
+int faestem128s_verify_turboshake(const uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *pk);
+
+/* Streaming version of faestem128s_sign_turboshake(): continue with the usual faestem128s_sign_update() and faestem128s_sign_final(). */
+FAEST_WARN_UNUSED_RESULT
+int faestem128s_sign_init_turboshake(faestem128s_state *st, const uint8_t *sk);
+
+/* Streaming version of faestem128s_verify_turboshake(): continue with the usual faestem128s_verify_update() and faestem128s_verify_final(). */
+void faestem128s_verify_init_turboshake(faestem128s_state *st, const uint8_t *pk);
+
 #ifdef __cplusplus
 }
 #endif

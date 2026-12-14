@@ -138,6 +138,10 @@ if (faest128f_verify_final(&st, sig) != 0) {
 
 Every parameter set has the same functions, with its own prefix and sizes: see `src/include/faest128f.h` for the documentation of each one.
 
+For long messages, each parameter set also provides `*_sign_turboshake()`, `*_verify_turboshake()`, `*_sign_init_turboshake()` and `*_verify_init_turboshake()`.
+
+They use RFC 9861 TurboSHAKE instead of SHAKE for the message digest, and reuse the regular `*_update()` and `*_final()` functions. Non-standard, but about 2x faster with the same practical security.
+
 A FAEST secret key is the input of the one-way function followed by an AES key whose two low bits must not both be set.
 
-Keys from `faestXXX_keypair()` are always valid; for keys that come from elsewhere, `faestXXX_sk_to_pk()`, `faestXXX_sign()` and `faestXXX_sign_init()` return -1 when they are not.
+Keys from `faestXXX_keypair()` are always valid; for keys that come from elsewhere, `faestXXX_sk_to_pk()`, `faestXXX_sign()`, `faestXXX_sign_init()` and their `_turboshake` variants return -1 when they are not.

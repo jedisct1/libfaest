@@ -80,7 +80,7 @@ const uint64_t faest_keccak_rc[24] = {
         P##12, P##13, P##14, P##15, P##16, P##17, P##18, P##19, P##20, P##21, P##22, P##23, P##24
 
 static FAEST_ALWAYS_INLINE void
-keccakf_rounds(uint64_t st[25])
+keccakp_rounds(uint64_t st[25], const int first_round)
 {
     LANES(a);
     LANES(e);
@@ -91,7 +91,7 @@ keccakf_rounds(uint64_t st[25])
     a10 = st[10], a11 = st[11], a12 = st[12], a13 = st[13], a14 = st[14];
     a15 = st[15], a16 = st[16], a17 = st[17], a18 = st[18], a19 = st[19];
     a20 = st[20], a21 = st[21], a22 = st[22], a23 = st[23], a24 = st[24];
-    for (round = 0; round < 24; round += 2) {
+    for (round = first_round; round < 24; round += 2) {
         KECCAK_ROUND(a, e, faest_keccak_rc[round]);
         KECCAK_ROUND(e, a, faest_keccak_rc[round + 1]);
     }
@@ -105,7 +105,13 @@ keccakf_rounds(uint64_t st[25])
 static void
 keccakf_portable(uint64_t st[25])
 {
-    keccakf_rounds(st);
+    keccakp_rounds(st, 0);
+}
+
+static void
+keccakp12_portable(uint64_t st[25])
+{
+    keccakp_rounds(st, 12);
 }
 
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_AMD64))
@@ -113,22 +119,31 @@ keccakf_portable(uint64_t st[25])
 __attribute__((target("bmi,bmi2"))) static void
 keccakf_bmi2(uint64_t st[25])
 {
-    keccakf_rounds(st);
+    keccakp_rounds(st, 0);
+}
+
+__attribute__((target("bmi,bmi2"))) static void
+keccakp12_bmi2(uint64_t st[25])
+{
+    keccakp_rounds(st, 12);
 }
 #endif
 
-static void (*keccakf_impl)(uint64_t st[25]) = keccakf_portable;
+static void (*keccakf_impl)(uint64_t st[25])   = keccakf_portable;
+static void (*keccakp12_impl)(uint64_t st[25]) = keccakp12_portable;
 
 void
 faest_keccakf_pick(void)
 {
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_AMD64))
     if (faest_runtime_has_bmi1() && faest_runtime_has_bmi2()) {
-        keccakf_impl = keccakf_bmi2;
+        keccakf_impl   = keccakf_bmi2;
+        keccakp12_impl = keccakp12_bmi2;
         return;
     }
 #endif
-    keccakf_impl = keccakf_portable;
+    keccakf_impl   = keccakf_portable;
+    keccakp12_impl = keccakp12_portable;
 }
 
 static inline void
@@ -137,19 +152,33 @@ xor_byte(uint64_t st[25], unsigned pos, uint8_t b)
     st[pos / 8] ^= (uint64_t) b << (8 * (pos % 8));
 }
 
+static void
+hash_init(faest_hash_state *h, unsigned lambda, void (*permute)(uint64_t st[25]))
+{
+    memset(h->st, 0, sizeof h->st);
+    h->permute = permute;
+    h->rate    = faest_rate(lambda);
+    h->pos     = 0;
+}
+
 void
 faest_hash_init(faest_hash_state *h, unsigned lambda)
 {
-    memset(h->st, 0, sizeof h->st);
-    h->rate = faest_rate(lambda);
-    h->pos  = 0;
+    hash_init(h, lambda, keccakf_impl);
+}
+
+void
+faest_hash_init_turboshake(faest_hash_state *h, unsigned lambda)
+{
+    hash_init(h, lambda, keccakp12_impl);
 }
 
 void
 faest_hash_update(faest_hash_state *h, const uint8_t *in, size_t len)
 {
-    const unsigned rate = h->rate;
-    unsigned       pos  = h->pos;
+    void (*const permute)(uint64_t st[25]) = h->permute;
+    const unsigned rate                    = h->rate;
+    unsigned       pos                     = h->pos;
 
     while (len > 0) {
         if (pos % 8 == 0 && len >= 8) {
@@ -162,7 +191,7 @@ faest_hash_update(faest_hash_state *h, const uint8_t *in, size_t len)
             len--;
         }
         if (pos == rate) {
-            keccakf_impl(h->st);
+            permute(h->st);
             pos = 0;
         }
     }
@@ -174,7 +203,7 @@ faest_hash_final_plain(faest_hash_state *h)
 {
     xor_byte(h->st, h->pos, 0x1f);
     xor_byte(h->st, h->rate - 1, 0x80);
-    keccakf_impl(h->st);
+    h->permute(h->st);
     h->pos = 0;
 }
 
@@ -188,12 +217,13 @@ faest_hash_final(faest_hash_state *h, uint8_t domain)
 void
 faest_hash_squeeze(faest_hash_state *h, uint8_t *out, size_t len)
 {
-    const unsigned rate = h->rate;
-    unsigned       pos  = h->pos;
+    void (*const permute)(uint64_t st[25]) = h->permute;
+    const unsigned rate                    = h->rate;
+    unsigned       pos                     = h->pos;
 
     while (len > 0) {
         if (pos == rate) {
-            keccakf_impl(h->st);
+            permute(h->st);
             pos = 0;
         }
         if (pos % 8 == 0 && len >= 8) {

@@ -74,6 +74,21 @@ void faestem192f_verify_update(faestem192f_state *st, const uint8_t *m, size_t m
 FAEST_WARN_UNUSED_RESULT
 int faestem192f_verify_final(faestem192f_state *st, const uint8_t *sig);
 
+/* Like faestem192f_sign(), but hashes the message with TurboSHAKE, which is faster for long messages. */
+FAEST_WARN_UNUSED_RESULT
+int faestem192f_sign_turboshake(uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *sk, const uint8_t *noise);
+
+/* Like faestem192f_verify(), for signatures made with faestem192f_sign_turboshake(). */
+FAEST_WARN_UNUSED_RESULT
+int faestem192f_verify_turboshake(const uint8_t *sig, const uint8_t *m, size_t mlen, const uint8_t *pk);
+
+/* Streaming version of faestem192f_sign_turboshake(): continue with the usual faestem192f_sign_update() and faestem192f_sign_final(). */
+FAEST_WARN_UNUSED_RESULT
+int faestem192f_sign_init_turboshake(faestem192f_state *st, const uint8_t *sk);
+
+/* Streaming version of faestem192f_verify_turboshake(): continue with the usual faestem192f_verify_update() and faestem192f_verify_final(). */
+void faestem192f_verify_init_turboshake(faestem192f_state *st, const uint8_t *pk);
+
 #ifdef __cplusplus
 }
 #endif
