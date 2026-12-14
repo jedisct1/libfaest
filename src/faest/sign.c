@@ -19,13 +19,16 @@ key_is_valid(const uint8_t *key)
 int
 faest_generic_pk(const faest_params *p, uint8_t *pk, const uint8_t *sk)
 {
-    const uint8_t *input = sk, *key = sk + p->owf_input_length;
+    /* pk may overlap sk. */
+    uint8_t key[FAEST_MAX_LAMBDA_BYTES];
 
-    if (!key_is_valid(key)) {
+    if (!key_is_valid(sk + p->owf_input_length)) {
         return -1;
     }
-    memmove(pk, input, p->owf_input_length);
-    faest_current_implementation->owf(p, key, input, pk + p->owf_input_length);
+    memcpy(key, sk + p->owf_input_length, p->lambda_bytes);
+    memmove(pk, sk, p->owf_input_length);
+    faest_current_implementation->owf(p, key, pk, pk + p->owf_input_length);
+    faest_memzero(key, sizeof key);
     FAEST_CT_DECLASSIFY(pk + p->owf_input_length, p->owf_output_length);
     return 0;
 }

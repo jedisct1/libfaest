@@ -253,7 +253,8 @@ test_signature_vectors(const int fast_only)
         }
         unhex(sk, test_vectors[i].sk);
         unhex(want, test_vectors[i].pk);
-        CHECK(faest_generic_pk(p, pk, sk) == 0 && memcmp(pk, want, p->pk_length) == 0,
+        memcpy(pk, sk, p->sk_length);
+        CHECK(faest_generic_pk(p, pk, pk) == 0 && memcmp(pk, want, p->pk_length) == 0,
               "%s: public key", p->name);
         sign_message(p, sk, pk, msg, mlen, rho, sizeof rho);
         sha256_init(&s);
