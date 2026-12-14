@@ -82,5 +82,7 @@ rijndael_encrypt_witness(const uint32_t *w, const unsigned nk, const unsigned nb
         st.lo = veorq_u8(u.lo, k.lo);
         st.hi = nb != 4 ? veorq_u8(u.hi, k.hi) : zero;
     }
-    rij_store(out, st, nb);
+    if (out != NULL) {
+        rij_store(out, st, nb);
+    }
 }

@@ -85,6 +85,7 @@ static void
 soft_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *input, uint8_t *wit)
 {
     uint32_t w[120];
+    uint8_t  state[32];
     unsigned off = 0, block_length = 4 * p->nst, b;
 
     soft_expand_key(w, p->em ? input : key, p->nk, p->nst, 0);
@@ -101,7 +102,6 @@ soft_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *in
         }
     }
     for (b = 0; b < p->beta; b++) {
-        uint8_t  state[32];
         unsigned round;
 
         memcpy(state, p->em ? key : input, block_length);
@@ -123,6 +123,7 @@ soft_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *in
             soft_add_round_key(state, w, p->nst, round);
         }
     }
+    faest_memzero(state, sizeof state);
     /* In FAEST-EM, w is public. */
     if (!p->em) {
         faest_memzero(w, sizeof w);

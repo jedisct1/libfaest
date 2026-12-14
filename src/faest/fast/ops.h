@@ -95,7 +95,7 @@ fast_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *in
 {
     const unsigned block_length = 4 * p->nst;
     uint32_t       w[120];
-    uint8_t        out[32];
+    uint8_t        blk[32];
     unsigned       off, b;
 
     rijndael_expand_key(w, p->em ? input : key, p->nk, p->nst);
@@ -112,15 +112,15 @@ fast_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *in
         }
     }
     for (b = 0; b < p->beta; b++) {
-        uint8_t blk[32];
-
         memcpy(blk, p->em ? key : input, block_length);
         blk[0] ^= (uint8_t) b;
-        rijndael_encrypt_nb(w, p->nk, p->nst, blk, out, wit + off);
+        rijndael_encrypt_nb(w, p->nk, p->nst, blk, NULL, wit + off);
         off += (p->rounds / 2 - 1) * block_length;
     }
-    /* In EM mode, w only depends on the public input. */
-    if (!p->em) {
+    /* In EM mode, w is public and blk holds the key. */
+    if (p->em) {
+        faest_memzero(blk, sizeof blk);
+    } else {
         faest_memzero(w, sizeof w);
     }
 }

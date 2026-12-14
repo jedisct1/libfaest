@@ -53,5 +53,7 @@ rijndael_encrypt_witness(const uint32_t *w, const unsigned nk, const unsigned nb
         }
         st = r < rounds ? RIJ_AESENC(st, k) : RIJ_AESENCLAST(st, k);
     }
-    rijndael_store(out, st, nb);
+    if (out != NULL) {
+        rijndael_store(out, st, nb);
+    }
 }
