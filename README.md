@@ -30,9 +30,8 @@ The `s` variants have smaller signatures, the `f` variants sign and verify faste
 
 ![Post-quantum signatures](img/pq-signatures.svg)
 
-Mean times over distinct messages, on one core of a Ryzen 7 7700 (Zen 4) at a fixed 3.8 GHz, for the fastest variant of each scheme.
-The other FAEST implementations are [zig-faest](https://github.com/jedisct1/zig-faest), the FAEST team's [faest-arch-opt](https://github.com/faest-sign/faest-arch-opt), and the Rust crate [faest](https://crates.io/crates/faest), which implements version 2 of FAEST.
-UOV-Is comes from [pqov](https://github.com/pqov/pqov) (its GFNI build), FN-DSA-512 from the Rust crate [fn-dsa](https://crates.io/crates/fn-dsa), and ML-DSA-44 from the Rust crate [ml-dsa](https://crates.io/crates/ml-dsa), which was faster here than OpenSSL 3.5.
+Mean times over distinct messages, for the fastest variant of each scheme.
+Sources: [zig-faest](https://github.com/jedisct1/zig-faest), [faest-arch-opt](https://github.com/faest-sign/faest-arch-opt), [faest](https://crates.io/crates/faest), [pqov](https://github.com/pqov/pqov), [fn-dsa](https://crates.io/crates/fn-dsa) and [ml-dsa](https://crates.io/crates/ml-dsa).
 
 ## Building
 
