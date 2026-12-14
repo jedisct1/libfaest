@@ -69,10 +69,11 @@ The library picks its implementation when it is loaded; `faest_init()` does it e
 #include <faest.h>
 #include <stdio.h>
 
-int main(void) {
-    uint8_t seed[faest128f_SEEDBYTES]; /* fill with a secure random generator */
-    uint8_t pk[faest128f_PUBLICKEYBYTES], sk[faest128f_SECRETKEYBYTES];
-    uint8_t sig[faest128f_SIGBYTES];
+int main(void)
+{
+    uint8_t       seed[faest128f_SEEDBYTES]; /* fill with a secure random generator */
+    uint8_t       pk[faest128f_PUBLICKEYBYTES], sk[faest128f_SECRETKEYBYTES];
+    uint8_t       sig[faest128f_SIGBYTES];    
     const uint8_t msg[] = "hello";
 
     faest_init();
