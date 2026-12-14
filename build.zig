@@ -69,14 +69,14 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the tests").dependOn(&run_tests.step);
 
-    // Baseline CPU, since valgrind can't run AVX-512.
+    // Baseline CPU, since valgrind can't run AVX-512, and always optimized, since that's the code that ships.
     const ct_flags: []const []const u8 = &.{ "-std=c99", "-DFAEST_CTGRIND", "-DFAEST_POISON_WORK" };
     const ct = b.addExecutable(.{
         .name = "faest-ct",
         .root_module = cModule(
             b,
             b.resolveTargetQuery(.{ .cpu_model = .baseline }),
-            optimize,
+            if (optimize == .debug) .fast else optimize,
             &(source_files ++ [_][]const u8{"src/test/ct.c"}),
             ct_flags,
         ),

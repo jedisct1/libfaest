@@ -62,7 +62,11 @@
 #    define CRYPTO_ALIGN(x) __attribute__((aligned(x)))
 #endif
 
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE__)
+/* Unoptimized builds give every inlined local its own stack slot: forced inlining would need over 100 MB of stack. */
+#    define FAEST_ALWAYS_INLINE inline
+#    define FAEST_NOINLINE      __attribute__((noinline))
+#elif defined(__GNUC__) || defined(__clang__)
 #    define FAEST_ALWAYS_INLINE inline __attribute__((always_inline))
 #    define FAEST_NOINLINE      __attribute__((noinline))
 #elif defined(_MSC_VER)

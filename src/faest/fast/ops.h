@@ -150,9 +150,22 @@ vole_sizes(const faest_params *p, size_t sizes[VOLE_BUFFERS])
     sizes[7] = p->tau * COM_WINDOW;
 }
 
-/* Point the first n buffers of wk into area, unless it is NULL, and return their total size, each rounded up to 64 bytes. */
+/* The total size of the first n buffers, each rounded up to 64 bytes. */
 static size_t
-vole_layout(const faest_params *p, vole_work *wk, uint8_t *area, const unsigned n)
+vole_buffers_bytes(const faest_params *p, const unsigned n)
+{
+    size_t   sizes[VOLE_BUFFERS], off = 0;
+    unsigned i;
+
+    vole_sizes(p, sizes);
+    for (i = 0; i < n; i++) {
+        off += ROUND64(sizes[i]);
+    }
+    return off;
+}
+
+static void
+vole_layout(const faest_params *p, vole_work *wk, uint8_t *area)
 {
     uint8_t **const ptrs[VOLE_BUFFERS] = { &wk->columns, &wk->pending, &wk->u,      &wk->acc,
                                            &wk->mid,     &wk->stream,  &wk->planes, &wk->com };
@@ -160,19 +173,16 @@ vole_layout(const faest_params *p, vole_work *wk, uint8_t *area, const unsigned 
     unsigned        i;
 
     vole_sizes(p, sizes);
-    for (i = 0; i < n; i++) {
-        if (area != NULL) {
-            *ptrs[i] = area + off;
-        }
+    for (i = 0; i < VOLE_BUFFERS; i++) {
+        *ptrs[i] = area + off;
         off += ROUND64(sizes[i]);
     }
-    return off;
 }
 
 static size_t
 work_bytes(const faest_params *p, const unsigned buffers)
 {
-    const size_t vole = ROUND64(sizeof(vole_work)) + vole_layout(p, NULL, NULL, buffers);
+    const size_t vole = ROUND64(sizeof(vole_work)) + vole_buffers_bytes(p, buffers);
 
     return vole > sizeof(qs_work) ? vole : sizeof(qs_work);
 }
@@ -195,7 +205,7 @@ vole_work_at(const faest_params *p, void *work)
 {
     vole_work *wk = work;
 
-    vole_layout(p, wk, (uint8_t *) work + ROUND64(sizeof(vole_work)), VOLE_BUFFERS);
+    vole_layout(p, wk, (uint8_t *) work + ROUND64(sizeof(vole_work)));
     return wk;
 }
 
