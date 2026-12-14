@@ -1,5 +1,3 @@
-/* The portable implementation, written for clarity: the fast implementations are tested against it. */
-
 #include "../common/common.h"
 #include "implementations.h"
 #include "bits.h"
@@ -47,7 +45,7 @@ prg_impl(unsigned lambda, const uint8_t *key, const uint8_t iv[16], uint32_t twe
     }
 }
 
-/* Each branch gets its own inlined copy, so the constant-time AES doesn't pay for the choice. */
+/* Separate inlined copies keep the vartime test out of the AES loop. */
 static void
 prg(unsigned lambda, const uint8_t *key, const uint8_t iv[16], uint32_t tweak, uint8_t *out,
     size_t len, const int vartime)
@@ -125,7 +123,7 @@ soft_extend_witness(const faest_params *p, const uint8_t *key, const uint8_t *in
             soft_add_round_key(state, w, p->nst, round);
         }
     }
-    /* In FAEST-EM, w only holds the schedule of the public input. */
+    /* In FAEST-EM, w is public. */
     if (!p->em) {
         faest_memzero(w, sizeof w);
     }
@@ -176,15 +174,13 @@ soft_leaf_hash(unsigned lambda, const uint8_t *uhash, const uint8_t *x, uint8_t 
     leaf_hash(lambda, w, x, out);
 }
 
-/* Walks the seed tree in leaf order, caching one expansion per level. */
 typedef struct tree_walk {
     const faest_params *p;
     const uint8_t      *iv;
     const uint8_t      *root;
-    /* Receiver only. */
-    const faest_paths *paths;
-    const uint8_t     *opening;
-    /* Set for the receiver only: its seeds all come from the public opening. */
+    const faest_paths  *paths;
+    const uint8_t      *opening;
+    /* Receiver only, as its seeds are public. */
     int      vartime;
     uint32_t cached_parent[20];
     uint8_t  children[20][64];
@@ -262,18 +258,14 @@ tree_node(tree_walk *t, uint32_t node, uint8_t *out)
 typedef struct vole_pass {
     const faest_params *p;
     uint8_t (*columns)[MAX_ROW];
-    /* Per level of each vector, the sum of a left subtree waiting for its right sibling. */
     uint8_t (*pending)[MAX_ROW];
-    /* Sender only. */
     uint8_t (*u)[MAX_ROW];
-    /* Receiver only. */
     const uint16_t  *hidden;
     uint8_t          leaf_hash_key[3 * FAEST_MAX_LAMBDA_BYTES];
     unsigned         counts[FAEST_MAX_TAU];
     faest_hash_state sponges[FAEST_MAX_TAU];
 } vole_pass;
 
-/* ConvertToVOLE, one leaf at a time. */
 static void
 fold(vole_pass *v, unsigned i, const uint8_t *r)
 {
@@ -285,10 +277,9 @@ fold(vole_pass *v, unsigned i, const uint8_t *r)
 
     memcpy(cur, r, MAX_ROW);
     while (j & 1) {
-        const uint8_t *left   = v->pending[base + level];
-        uint8_t       *column = v->columns[base + level];
-        /* Where its hidden index has this bit set, the receiver takes the left half, which leaves out the hidden leaf. */
-        int take_left = v->hidden != NULL && ((v->hidden[i] >> level) & 1);
+        const uint8_t *left      = v->pending[base + level];
+        uint8_t       *column    = v->columns[base + level];
+        int            take_left = v->hidden != NULL && ((v->hidden[i] >> level) & 1);
 
         for (b = 0; b < MAX_ROW; b++) {
             column[b] ^= take_left ? left[b] : cur[b];
@@ -470,7 +461,6 @@ soft_commit(const faest_params *p, const uint8_t *root, const uint8_t iv[16], ui
         }
     }
 
-    /* The top bits of the masks come from their own PRG stream, not from the tree. */
     prg(p->lambda, root, iv, VOLE_TWEAK - 1, u_hi_all, (FAEST_N_MASK * p->w_grind + 7) / 8, 0);
     faest_masks_u_bar(p->lambda, p, wk->u[0], MAX_ROW, u_hi_all, out->u_bar);
 
@@ -577,18 +567,13 @@ typedef struct qs {
     fe                  r0, r1, z[2];
     unsigned            streams;
     fe                  h[MAX_STREAMS][2];
-    /* Verifier only: delta^(i + 1). */
-    fe delta_pow[FAEST_D_ZK];
-    fe alpha[7];
-    fe conj_powers[8][7];
-    fe sbox_c[9];
-    fe sbox_pair_bits[4][8];
+    fe                  delta_pow[FAEST_D_ZK];
+    fe                  alpha[7];
+    fe                  conj_powers[8][7];
+    fe                  sbox_c[9];
+    fe                  sbox_pair_bits[4][8];
 } qs;
 
-/*
- * The prover's commitments are polynomials of degree up to 7, lowest coefficient first, whose top coefficient is the value.
- * The verifier only keeps c[0], their evaluation at delta.
- */
 typedef struct poly {
     fe c[8];
 } poly;
@@ -598,7 +583,6 @@ typedef struct qbits {
     fe      tags[8];
 } qbits;
 
-/* The image of the AES byte 0x02 in GF(2^lambda), for lambda = 128, 192 and 256 (spec appendix A.1). */
 static const char *const alpha_hex[3] = {
     "0dce6055ace83fa11c9a97a955853d05",
     "6397386fd5a3c8cceabd6e966cd765e662366b0e14c80b31",
@@ -688,7 +672,6 @@ qs_update(qs *q, const fe *v)
     }
 }
 
-/* A degree-2 constraint raised to degree 7: only coefficients 5 and 6 are non-zero. */
 static void
 qs_update_top2(qs *q, fe a, fe b)
 {
@@ -865,7 +848,6 @@ qb_xtime(qbits *r, const qbits *a)
     r->tags[7] = t[6];
 }
 
-/* The commitment to x^(2^j) in the big field. */
 static poly
 qb_lift(const qs *q, const qbits *x, unsigned j)
 {
@@ -932,7 +914,6 @@ qs_inverse_sbox(const qs *q, const qbits *y)
     return p_mul(q, p_mul(q, a, 2, b, 2), 4, p_mul(q, c, 2, conj[7], 1), 3);
 }
 
-/* a + k, with the degree-1 k raised to degree 7. */
 static poly
 qs_add_lifted(const qs *q, poly a, poly k)
 {
@@ -971,7 +952,6 @@ qs_raise(const qs *q, poly x)
     return r;
 }
 
-/* Constrain x y = 1 unless both are zero, with x^2 y = x and x y^2 = y. */
 static void
 qs_constrain_inverse(qs *q, const qbits *x, const qbits *y)
 {
@@ -1093,7 +1073,6 @@ qs_run(qs *q, const uint8_t *w_bytes, const uint8_t *tags, const uint8_t *owf_in
     fe                  plain[2] = { fe_zero(), fe_zero() }, squared[2] = { fe_zero(), fe_zero() };
     qbits               in[32], out[64];
 
-    /* Every witness bit satisfies x^2 + x = 0. */
     for (i = 0; i < p->ell; i++) {
         fe t = fe_load(L, tags + (size_t) i * lb);
 
@@ -1112,7 +1091,6 @@ qs_run(qs *q, const uint8_t *w_bytes, const uint8_t *tags, const uint8_t *owf_in
         }
     }
 
-    /* The two low bits of the key aren't both set. */
     {
         fe t0 = fe_load(L, tags), t1 = fe_load(L, tags + lb);
 

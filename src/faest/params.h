@@ -6,8 +6,7 @@
 
 #include "tables.h"
 
-#define FAEST_D_ZK 7
-/* FAEST_D_ZK - 1 masks for the proof, and four for the VOLE check. */
+#define FAEST_D_ZK             7
 #define FAEST_N_MASK           (FAEST_D_ZK + 3)
 #define FAEST_IV_LENGTH        16
 #define FAEST_MAX_LAMBDA_BYTES 32
@@ -30,14 +29,13 @@ enum faest_domain {
 };
 
 typedef struct faest_params {
-    const char *name;
-    unsigned    lambda;
-    unsigned    lambda_bytes;
-    int         em;
-    unsigned    tau;
-    unsigned    w_grind;
-    unsigned    t_open;
-    /* AND gates of the circuit that multiplies a mask by the challenge. */
+    const char         *name;
+    unsigned            lambda;
+    unsigned            lambda_bytes;
+    int                 em;
+    unsigned            tau;
+    unsigned            w_grind;
+    unsigned            t_open;
     unsigned            n_mult;
     const faest_tables *tables;
 
@@ -55,7 +53,6 @@ typedef struct faest_params {
     unsigned tau1;
     unsigned max_depth;
     unsigned leaves;
-    /* The witness rows, then the rows the masks are built from. */
     unsigned ell_hat;
     unsigned ell_hat_bytes;
     unsigned com_length;
@@ -75,9 +72,7 @@ typedef struct faest_params {
     unsigned off_chall_3;
     unsigned off_iv_pre;
     unsigned off_ctr;
-    /* Nodes are numbered like a binary heap, and the leaves are the last `leaves` nodes. */
     unsigned first_leaf;
-    /* Level of the last node; leaves sit on this level and the one above. */
     unsigned deep_level;
 } faest_params;
 

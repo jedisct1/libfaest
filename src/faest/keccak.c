@@ -109,7 +109,7 @@ keccakf_portable(uint64_t st[25])
 }
 
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(_M_AMD64))
-/* With BMI1 and BMI2, rotations and ANDN are single instructions: about 20% faster. */
+/* Same code built for BMI1 and BMI2: measured faster. */
 __attribute__((target("bmi,bmi2"))) static void
 keccakf_bmi2(uint64_t st[25])
 {

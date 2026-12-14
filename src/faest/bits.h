@@ -1,8 +1,6 @@
 #ifndef faest_bits_H
 #define faest_bits_H
 
-/* Small helpers for vectors and matrices over GF(2), bit-packed little-endian. */
-
 #include <stddef.h>
 #include <stdint.h>
 
@@ -47,7 +45,7 @@ log2_u32(uint32_t x)
 #endif
 }
 
-/* Read `count` bits (at most 16) starting at bit `offset`. */
+/* count <= 16. */
 static inline unsigned
 extract_bits(const uint8_t *bytes, size_t offset, unsigned count)
 {
@@ -60,7 +58,7 @@ extract_bits(const uint8_t *bytes, size_t offset, unsigned count)
     return (value >> (offset % 8)) & ((1u << count) - 1);
 }
 
-/* XORs, rather than sets, the low `count` bits of `value` at bit `offset`. */
+/* XORs the bits in, doesn't set them. */
 static inline void
 insert_word_bits(uint64_t *limbs, size_t nwords, size_t offset, unsigned value, unsigned count)
 {
@@ -73,7 +71,6 @@ insert_word_bits(uint64_t *limbs, size_t nwords, size_t offset, unsigned value, 
     }
 }
 
-/* Row i of `table`, WORDS(in_bits) words long, gives output bit i. */
 static inline void
 mul_vec(uint64_t *out, unsigned out_bits, unsigned in_bits, const uint64_t *table,
         const uint64_t *x)

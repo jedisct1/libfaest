@@ -1,8 +1,6 @@
 #ifndef faest_gf_H
 #define faest_gf_H
 
-/* Portable binary field arithmetic, on little-endian 64-bit limbs whose unused limbs stay zero. */
-
 #include <stdint.h>
 
 #include "../common/common.h"
@@ -11,7 +9,7 @@ typedef struct fe {
     uint64_t l[4];
 } fe;
 
-/* Integer multiplication can take variable time on these targets, so the carry-less product uses shifts and masks only. */
+/* Variable-time multipliers here: use shifts and masks only. */
 #if (defined(__riscv) && !defined(__riscv_mul)) ||                                      \
     (defined(__arm__) && (defined(__ARM_ARCH_PROFILE) && __ARM_ARCH_PROFILE == 'M')) || \
     (defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH < 7) ||                      \
@@ -28,7 +26,6 @@ gf_bmul32(uint32_t x, uint32_t y)
     return r;
 }
 #else
-/* Constant time: the integer products work on operands with holes, which absorb the carries. */
 static inline uint64_t
 gf_bmul32(uint32_t x, uint32_t y)
 {
@@ -57,7 +54,7 @@ gf_clmul64_soft(uint64_t x, uint64_t y, uint64_t *lo, uint64_t *hi)
     *hi = b ^ (c >> 32);
 }
 
-/* Low part of the reduction polynomial x^bits + gf_modulus(bits). */
+/* Without the x^bits term. */
 static inline uint64_t
 gf_modulus(unsigned bits)
 {
@@ -76,7 +73,6 @@ gf_modulus(unsigned bits)
     }
 }
 
-/* r gets n + m limbs. */
 static inline void
 gf_mul_poly(uint64_t *r, const uint64_t *a, unsigned n, const uint64_t *b, unsigned m)
 {
@@ -96,7 +92,7 @@ gf_mul_poly(uint64_t *r, const uint64_t *a, unsigned n, const uint64_t *b, unsig
     }
 }
 
-/* Reduces n + m limbs, m <= n, modulo x^(64 n) + poly, into the low n limbs. */
+/* Needs m <= n; leaves the result in the low n limbs. */
 static inline void
 gf_reduce_limbs(uint64_t *p, unsigned n, unsigned m, uint64_t poly)
 {
@@ -138,7 +134,6 @@ fe_add(fe a, fe b)
     return r;
 }
 
-/* `a` if `bit` is 1, zero otherwise, in constant time. */
 static inline fe
 fe_mul_bit(fe a, unsigned bit)
 {

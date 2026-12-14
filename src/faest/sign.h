@@ -19,7 +19,7 @@
 
 extern const faest_implementation *faest_current_implementation;
 
-/* Fastest first, then the portable one and NULL. */
+/* Fastest first, NULL-terminated. */
 extern const faest_implementation *const faest_implementations[];
 
 int faest_pick_best_implementation(void);
@@ -30,7 +30,7 @@ int faest_generic_keypair(const faest_params *p, uint8_t *pk, uint8_t *sk, const
 
 int faest_generic_pk(const faest_params *p, uint8_t *pk, const uint8_t *sk);
 
-/* Sign the message that `h` has absorbed, after the public key. */
+/* `h` has absorbed the public key, then the message. */
 int faest_generic_sign(const faest_params *p, uint8_t *sig, faest_hash_state *h, const uint8_t *sk,
                        const uint8_t *pk, const uint8_t *rho, size_t rho_len);
 

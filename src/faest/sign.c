@@ -8,10 +8,9 @@
 static int
 key_is_valid(const uint8_t *key)
 {
-    /* The constraints rule out keys whose first byte has its two low bits set. */
     int valid = (key[0] & 3) != 3;
 
-    /* The outcome is public: a valid key always passes. */
+    /* Not secret: a valid key always passes. */
     FAEST_CT_DECLASSIFY(&valid, sizeof valid);
     return valid;
 }
@@ -36,7 +35,7 @@ faest_generic_pk(const faest_params *p, uint8_t *pk, const uint8_t *sk)
 int
 faest_generic_keypair(const faest_params *p, uint8_t *pk, uint8_t *sk, const uint8_t seed[32])
 {
-    /* FAEST only specifies randomized key generation, so this derivation is our own, and matches zig-faest. */
+    /* Our own derivation, not in the spec: keep it in sync with zig-faest. */
     static const char label[] = "FAEST key generation";
     faest_hash_state  h;
     uint8_t          *key = sk + p->owf_input_length;
@@ -61,9 +60,8 @@ faest_generic_open(const faest_params *p, const faest_implementation *impl, cons
                    const uint8_t iv[16], const uint8_t *leaf_hash_key, const uint16_t *hidden,
                    uint8_t *out)
 {
-    faest_paths paths;
-    uint8_t     keys[FAEST_MAX_MARKED][32];
-    /* One level has at most one node per hidden leaf. */
+    faest_paths    paths;
+    uint8_t        keys[FAEST_MAX_MARKED][32];
     uint8_t        children[FAEST_MAX_TAU][128];
     const uint8_t *kp[FAEST_MAX_MARKED];
     uint32_t       tw[FAEST_MAX_MARKED];
@@ -73,10 +71,6 @@ faest_generic_open(const faest_params *p, const faest_implementation *impl, cons
     faest_paths_init(p, hidden, &paths);
     memset(out, 0, p->opening_length);
     memcpy(keys[0], root, lb);
-    /*
-     * `marked` is sorted, so each level is a run that is expanded at once, and `child` only moves forward.
-     * `parents` is in decreasing order, so the revealed nodes fill the opening from the end.
-     */
     reveal_at = paths.parents_count;
     for (level = 0; first < paths.marked_count; level++) {
         const uint32_t end_node = (2u << level) - 1;
@@ -108,7 +102,6 @@ faest_generic_open(const faest_params *p, const faest_implementation *impl, cons
         }
         first = last;
     }
-    /* The hidden leaves are the last tau entries of `marked`. */
     for (idx = paths.marked_count - p->tau; idx < paths.marked_count; idx++) {
         i     = faest_vector_of(p, paths.marked[idx] - p->first_leaf);
         kp[i] = keys[idx];
@@ -170,7 +163,7 @@ typedef struct sign_work {
     uint8_t          witness[FAEST_MAX_ELL_BYTES];
 } sign_work;
 
-/* `own` bytes, then the work area of the implementation, both 64-byte aligned; free *base afterwards. */
+/* Free *base, not the returned pointer. */
 static uint8_t *
 work_alloc(const faest_implementation *impl, const faest_params *p, size_t own, void **base)
 {
@@ -293,7 +286,6 @@ faest_generic_verify(const faest_params *p, const uint8_t *sig, faest_hash_state
     uint16_t                    hidden[FAEST_MAX_TAU];
 
     message_digest(p, h, mu);
-    /* Reject encodings that no honest signer would produce. */
     if (!faest_grinding_bits_zero(p, chall_3)) {
         return -1;
     }

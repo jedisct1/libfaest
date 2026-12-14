@@ -1,11 +1,6 @@
 #ifndef faest_vole_common_H
 #define faest_vole_common_H
 
-/*
- * The steps of VOLECommit and VOLEReconstruct after the tree, shared by all implementations.
- * Each VOLE column is a string of bits, `stride` bytes after the previous one.
- */
-
 #include <stddef.h>
 #include <stdint.h>
 
@@ -27,7 +22,6 @@ void faest_masks_tags(const faest_params *p, const uint64_t residues[FAEST_N_MAS
                       const uint64_t gates[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)],
                       uint8_t        out[FAEST_N_MASK][FAEST_MAX_LAMBDA_BYTES]);
 
-/* The rows of vector t start at u + t * stride. */
 static FAEST_ALWAYS_INLINE void
 faest_masks_u_bar(const unsigned lambda, const faest_params *p, const uint8_t *u,
                   const size_t stride, const uint8_t *u_hi_all,
@@ -130,7 +124,6 @@ faest_gate_keys(const faest_params *p, const uint16_t *h, const uint64_t delta_p
     }
 }
 
-/* delta_prime gets the first delta_bits bits of the challenge, and delta their CRT lift. */
 static FAEST_ALWAYS_INLINE void
 faest_delta(const unsigned lambda, const faest_params *p, const uint8_t *chall_3,
             uint64_t delta_prime[4], uint8_t *delta)

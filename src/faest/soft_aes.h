@@ -1,8 +1,6 @@
 #ifndef faest_soft_aes_H
 #define faest_soft_aes_H
 
-/* Byte-oriented Rijndael, wide blocks included, on top of the constant-time software AES round. */
-
 #include <stdint.h>
 
 #include "../common/softaes.h"
@@ -16,7 +14,6 @@ rijndael_rounds(const unsigned nk, const unsigned nb)
     return (nk > nb ? nk : nb) + 6;
 }
 
-/* Whether key schedule word i >= nk, with col = i % nk, goes through SubWord. */
 static inline int
 rijndael_ks_sub_word(const unsigned col, const unsigned nk)
 {
@@ -37,7 +34,6 @@ soft_sub_word(uint32_t w, const int vartime)
     if (vartime) {
         return softaes_sub_word_vartime(w);
     }
-    /* The four columns are equal, so ShiftRows changes nothing. */
     return softaes_block_encryptlast(b, z).w0;
 }
 
@@ -87,7 +83,6 @@ soft_sub_bytes(uint8_t *state, unsigned len)
 
         memcpy(padded, state + off, n);
         softaes_block_store(t, softaes_block_encryptlast(softaes_block_load(padded), z));
-        /* Undo the ShiftRows of the AES round. */
         for (c = 0; c < 4; c++) {
             for (r = 0; r < 4; r++) {
                 padded[4 * c + r] = t[4 * ((c + 4 - r) % 4) + r];

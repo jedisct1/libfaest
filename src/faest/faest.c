@@ -20,7 +20,7 @@ int
 faest_implementation_usable(const faest_implementation *impl)
 {
 #ifdef FAEST_X86_IMPLEMENTATIONS
-    /* cpu.c only reports AVX-512 along with AVX2, so the AVX-512 implementations don't check AVX2. */
+    /* cpu.c only reports AVX-512 when AVX2 is there too. */
     const int x86    = faest_runtime_has_aesni() && faest_runtime_has_pclmul() &&
                        faest_runtime_has_bmi2() && faest_runtime_has_popcnt();
     const int avx512 = faest_runtime_has_avx512f() && faest_runtime_has_avx512bw() &&
@@ -57,7 +57,6 @@ faest_implementation_usable(const faest_implementation *impl)
 int
 faest_pick_best_implementation(void)
 {
-    /* Tests can force an implementation with FAEST_IMPLEMENTATION, if this CPU can run it. */
     const char *forced = getenv("FAEST_IMPLEMENTATION");
     size_t      i;
 

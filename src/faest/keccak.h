@@ -16,7 +16,6 @@ extern const uint64_t faest_keccak_rc[24];
 
 void faest_keccakf_pick(void);
 
-/* SHAKE128 for lambda = 128 and SHAKE256 otherwise, with a domain separation byte appended to the message. */
 typedef struct faest_hash_state {
     uint64_t st[25];
     unsigned rate;
@@ -33,7 +32,7 @@ void faest_hash_final_plain(faest_hash_state *h);
 
 void faest_hash_squeeze(faest_hash_state *h, uint8_t *out, size_t len);
 
-/* Hashes the concatenation of a to e, skipping NULL parts. */
+/* NULL parts are skipped. */
 void faest_hash(unsigned lambda, uint8_t domain, uint8_t *out, size_t outlen, const uint8_t *a,
                 size_t alen, const uint8_t *b, size_t blen, const uint8_t *c, size_t clen,
                 const uint8_t *d, size_t dlen, const uint8_t *e, size_t elen);

@@ -18,7 +18,7 @@ void
 faest_tree_residues(const faest_params *p, const uint8_t *columns, size_t stride,
                     uint64_t residues[FAEST_N_MASK][4])
 {
-    /* The mask rows start on a byte boundary and take at most 120 bits, so two words hold them. */
+    /* At most 120 bits, so buf and two words are enough. */
     const unsigned nbytes = (FAEST_N_MASK * p->max_depth + 7) / 8;
     unsigned       m, t, e;
 

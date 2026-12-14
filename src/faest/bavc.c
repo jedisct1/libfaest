@@ -39,7 +39,6 @@ faest_opening_size(const faest_params *p, const uint16_t *hidden)
     uint32_t keys[FAEST_MAX_TAU];
     unsigned total = 0, i;
 
-    /* Left-aligned paths, so that leaves on both levels sort from left to right. */
     for (i = 0; i < p->tau; i++) {
         uint32_t node  = faest_pos_in_tree(p, i, hidden[i]);
         unsigned level = log2_u32(node + 1);
@@ -48,7 +47,6 @@ faest_opening_size(const faest_params *p, const uint16_t *hidden)
         total += level + 1;
     }
     sort_u32(keys, p->tau);
-    /* Once sorted, each path shares the most with the previous one: count that part once. */
     for (i = 0; i + 1 < p->tau; i++) {
         total -= p->deep_level - log2_u32(keys[i] ^ keys[i + 1]);
     }
@@ -89,8 +87,7 @@ faest_paths_init(const faest_params *p, const uint16_t *hidden, faest_paths *pat
             level_nodes[cur ^ 1][n++] = level_nodes[cur][a++];
         }
         cur ^= 1;
-        count = n;
-        /* `parents` is scratch space until the end. */
+        count               = n;
         level_starts[level] = total;
         level_counts[level] = count;
         memcpy(&paths->parents[total], level_nodes[cur], count * sizeof(uint32_t));
@@ -117,10 +114,6 @@ faest_paths_init(const faest_params *p, const uint16_t *hidden, faest_paths *pat
         }
     }
 
-    /*
-     * Going down `marked`, `c` only moves back, and once it is past both children, one of them is at c - 1.
-     * The node has a single marked child unless the other one is at c - 2.
-     */
     paths->parents_count = 0;
     i                    = paths->marked_count;
     c                    = paths->marked_count;
