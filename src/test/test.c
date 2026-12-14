@@ -1,5 +1,3 @@
-/* The specification's test vectors on every usable implementation, and the public API. */
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -134,7 +132,6 @@ sha256_final(sha256 *s, uint8_t out[32])
     }
 }
 
-/* The random generator of the NIST test harness: AES-256 CTR_DRBG, without derivation function. */
 typedef struct drbg {
     uint8_t key[32];
     uint8_t v[16];
@@ -269,7 +266,6 @@ test_signature_vectors(const int fast_only)
     }
 }
 
-/* The first ten entries of each known answer file. */
 static void
 test_known_answers(void)
 {
@@ -294,7 +290,6 @@ test_known_answers(void)
             drbg_fill(&requests, seed, 48);
             drbg_fill(&requests, msg, 33 * (e + 1));
             drbg_init(&d, seed);
-            /* Same draw order as the files: the key until it is valid, then the input block, then rho. */
             do {
                 drbg_fill(&d, sk + p->owf_input_length, p->lambda_bytes);
             } while ((sk[p->owf_input_length] & 3) == 3);
@@ -310,7 +305,6 @@ test_known_answers(void)
     }
 }
 
-/* Every parameter set gets the same API from one macro, so one set is enough. */
 static void
 test_api(void)
 {

@@ -1,7 +1,3 @@
-/*
- * Constant-time test, run under valgrind by `zig build ctgrind`.
- * Secrets are marked uninitialized, so memcheck reports any branch or address that depends on them.
- */
 #include <stdio.h>
 #include <string.h>
 #include <valgrind/memcheck.h>
@@ -56,7 +52,7 @@ main(void)
                 failures++;
                 continue;
             }
-            /* The public key, and the input block it shares with the secret key, are public. */
+            /* sk starts with the public input block. */
             VALGRIND_MAKE_MEM_DEFINED(pk, p->pk_length);
             VALGRIND_MAKE_MEM_DEFINED(sk, p->owf_input_length);
             if (s->sign(sig, msg, sizeof msg, sk, noise) != 0) {

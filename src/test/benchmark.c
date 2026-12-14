@@ -1,8 +1,3 @@
-/*
- * Usage: faest-benchmark [set or "all"] [samples]
- * Signing takes a variable number of tries, so every signing sample uses a message of its own.
- */
-
 #define _POSIX_C_SOURCE 199309L
 
 #include <stdio.h>
@@ -107,6 +102,7 @@ main(int argc, char **argv)
             t[k] = (now_ns() - start) / 100.0;
         }
         report(S->name, "pubkey", t, samples, 1.0, "ns");
+        /* Signing time varies with the message, so each sample signs its own. */
         for (k = 0; k < samples; k++) {
             uint8_t m[64];
             double  start;
