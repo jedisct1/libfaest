@@ -35,6 +35,16 @@ Mean times over distinct messages, for the fastest variant of each scheme.
 
 Benchmarked implementations (for UOV, FN-DSA and ML-DSA I chose the fastest implementation I could find): [zig-faest](https://github.com/jedisct1/zig-faest), [faest-arch-opt](https://github.com/faest-sign/faest-arch-opt), [faest](https://crates.io/crates/faest), [pqov](https://github.com/pqov/pqov), [fn-dsa](https://crates.io/crates/fn-dsa) and [ml-dsa](https://crates.io/crates/ml-dsa).
 
+Choosing a PQ signature scheme is all about trade-offs. Here are the public key and signature sizes for these schemes:
+
+| Scheme        | Public key (bytes)                   | Signature (bytes) |
+| ------------- | ------------------------------------ | ----------------: |
+| UOV-Is        | 66,576 compressed / 412,160 expanded |                96 |
+| FN-DSA-512    | 897                                  |               666 |
+| ML-DSA-44     | 1,312                                |             2,420 |
+| FAEST-EM-128f | 32                                   |             4,170 |
+| FAEST-EM-128s | 32                                   |             3,466 |
+
 ## Building
 
 With Zig:
