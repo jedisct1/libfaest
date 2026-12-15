@@ -34,21 +34,21 @@
     <!-- 0.4 pixels per microsecond -->
     <g fill="#204775">
       <rect y="84" width="66.4" height="15"/>
-      <rect y="144" width="107.2" height="15"/>
+      <rect y="144" width="89.52" height="15"/>
       <rect y="204" width="166.88" height="15"/>
       <rect y="264" width="503" height="15"/>
     </g>
     <g fill="#48aa9d">
       <rect y="103" width="42.84" height="15"/>
-      <rect y="163" width="72" height="15"/>
+      <rect y="163" width="59.84" height="15"/>
       <rect y="223" width="95.08" height="15"/>
       <rect y="283" width="437.28" height="15"/>
     </g>
     <g transform="translate(7 0)">
       <text x="66.4" y="96">166.0</text>
       <text x="42.84" y="115">107.1</text>
-      <text x="107.2" y="156">268.0</text>
-      <text x="72" y="175">180.0</text>
+      <text x="89.52" y="156">223.8</text>
+      <text x="59.84" y="175">149.6</text>
       <text x="166.88" y="216">417.2</text>
       <text x="95.08" y="235">237.7</text>
       <text x="503" y="276">1257.5</text>
