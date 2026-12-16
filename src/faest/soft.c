@@ -184,6 +184,7 @@ typedef struct tree_walk {
     /* Receiver only, as its seeds are public. */
     int      vartime;
     uint32_t cached_parent[20];
+    uint8_t  keys[20][32];
     uint8_t  children[20][64];
 } tree_walk;
 
@@ -247,7 +248,7 @@ tree_node(tree_walk *t, uint32_t node, uint8_t *out)
     }
     level = log2_u32(node + 1);
     if (t->cached_parent[level] != parent) {
-        uint8_t key[32];
+        uint8_t *key = t->keys[level];
 
         tree_node(t, parent, key);
         prg(p->lambda, key, t->iv, parent, t->children[level], 2 * p->lambda_bytes, t->vartime);
@@ -263,6 +264,7 @@ typedef struct vole_pass {
     uint8_t (*u)[MAX_ROW];
     const uint16_t  *hidden;
     uint8_t          leaf_hash_key[3 * FAEST_MAX_LAMBDA_BYTES];
+    uint8_t          cur[MAX_ROW];
     unsigned         counts[FAEST_MAX_TAU];
     faest_hash_state sponges[FAEST_MAX_TAU];
 } vole_pass;
@@ -273,7 +275,7 @@ fold(vole_pass *v, unsigned i, const uint8_t *r)
     const faest_params *p     = v->p;
     unsigned            base  = faest_column_offset(p, i);
     unsigned            depth = faest_depth(p, i);
-    uint8_t             cur[MAX_ROW];
+    uint8_t            *cur   = v->cur;
     unsigned            j = v->counts[i], level = 0, b;
 
     memcpy(cur, r, MAX_ROW);
@@ -971,6 +973,14 @@ typedef struct qs_round_keys {
     uint8_t bytes[15 * 32];
 } qs_round_keys;
 
+typedef struct soft_qs_work {
+    qs            q;
+    qs_round_keys keys;
+    qbits         in[32], out[64], state[32], shifted[32];
+    poly          after_sbox[32], forward[32];
+    fe            masks[FAEST_D_ZK];
+} soft_qs_work;
+
 static void
 qs_add_round_key(const qs *q, qbits *r, const qbits *a, const qs_round_keys *keys, unsigned i)
 {
@@ -995,21 +1005,22 @@ qs_lift_round_key(const qs *q, const qs_round_keys *keys, unsigned i)
 }
 
 static void
-qs_encryption(qs *q, const qbits *in, const qbits *out, const uint8_t *w_bytes, const uint8_t *tags,
-              unsigned first, const qs_round_keys *keys)
+qs_encryption(soft_qs_work *wk, const qbits *out, const uint8_t *w_bytes, const uint8_t *tags,
+              unsigned first)
 {
-    const faest_params   *p   = q->p;
+    qs                   *q    = &wk->q;
+    const qs_round_keys  *keys = &wk->keys;
+    const faest_params   *p    = q->p;
     unsigned              nst = p->nst, bl = 4 * nst, rounds = p->rounds, r, c, row, i;
     static const unsigned shifts4[4] = { 0, 1, 2, 3 }, shifts8[4] = { 0, 1, 3, 4 };
     const unsigned       *shifts = nst == 8 ? shifts8 : shifts4;
-    qbits                 state[32], shifted[32];
+    qbits                *state = wk->state, *shifted = wk->shifted;
+    poly                 *after_sbox = wk->after_sbox, *forward = wk->forward;
 
     for (i = 0; i < bl; i++) {
-        qs_add_round_key(q, &state[i], &in[i], keys, i);
+        qs_add_round_key(q, &state[i], &wk->in[i], keys, i);
     }
     for (r = 0; r < rounds / 2; r++) {
-        poly after_sbox[32], forward[32];
-
         for (i = 0; i < bl; i++) {
             after_sbox[i] = qs_sbox(q, &state[i]);
         }
@@ -1070,13 +1081,15 @@ qs_encryption(qs *q, const qbits *in, const qbits *out, const uint8_t *w_bytes, 
 }
 
 static void
-qs_run(qs *q, const uint8_t *w_bytes, const uint8_t *tags, const uint8_t *owf_in,
-       const uint8_t *owf_out, qs_round_keys *keys)
+qs_run(soft_qs_work *wk, const uint8_t *w_bytes, const uint8_t *tags, const uint8_t *owf_in,
+       const uint8_t *owf_out)
 {
+    qs                 *q    = &wk->q;
+    qs_round_keys      *keys = &wk->keys;
+    qbits              *in = wk->in, *out = wk->out;
     const faest_params *p = q->p;
     unsigned            L = q->L, lb = p->lambda_bytes, bl = 4 * p->nst, i, k, b;
     fe                  plain[2] = { fe_zero(), fe_zero() }, squared[2] = { fe_zero(), fe_zero() };
-    qbits               in[32], out[64];
 
     for (i = 0; i < p->ell; i++) {
         fe t = fe_load(L, tags + (size_t) i * lb);
@@ -1169,14 +1182,9 @@ qs_run(qs *q, const uint8_t *w_bytes, const uint8_t *tags, const uint8_t *owf_in
         if (b == 1) {
             qb_xor_constant(q, &in[0], &in[0], 1);
         }
-        qs_encryption(q, in, out + b * bl, w_bytes, tags, (p->lke + b * p->lenc) / 8, keys);
+        qs_encryption(wk, out + b * bl, w_bytes, tags, (p->lke + b * p->lenc) / 8);
     }
 }
-
-typedef struct soft_qs_work {
-    qs            q;
-    qs_round_keys keys;
-} soft_qs_work;
 
 typedef union soft_workspace {
     soft_vole_work vole;
@@ -1188,13 +1196,13 @@ soft_prove(const faest_params *p, const uint8_t *witness, const faest_commitment
            const uint8_t *owf_in, const uint8_t *owf_out, const uint8_t *chall_2,
            uint8_t a[FAEST_D_ZK][FAEST_MAX_LAMBDA_BYTES], void *work)
 {
-    qs            *qp   = &((soft_qs_work *) work)->q;
-    qs_round_keys *keys = &((soft_qs_work *) work)->keys;
-    unsigned       L    = p->lambda, j;
-    fe             masks[FAEST_D_ZK];
+    soft_qs_work *wk    = work;
+    qs           *qp    = &wk->q;
+    fe           *masks = wk->masks;
+    unsigned      L     = p->lambda, j;
 
     qs_init(qp, p, 1, chall_2);
-    qs_run(qp, witness, com->v, owf_in, owf_out, keys);
+    qs_run(wk, witness, com->v, owf_in, owf_out);
     masks[0] = fe_load(L, com->v_bar[0]);
     for (j = 1; j < FAEST_D_ZK - 1; j++) {
         masks[j] = fe_add(fe_load(L, com->u_bar[j - 1]), fe_load(L, com->v_bar[j]));
@@ -1213,10 +1221,10 @@ soft_verify(const faest_params *p, const uint8_t *d, faest_reconstruction *rec,
             const uint8_t *owf_in, const uint8_t *owf_out, const uint8_t *chall_2,
             const uint8_t *a_tilde, uint8_t *a0_out, void *work)
 {
-    qs            *qp   = &((soft_qs_work *) work)->q;
-    qs_round_keys *keys = &((soft_qs_work *) work)->keys;
-    unsigned       L = p->lambda, lb = p->lambda_bytes, i, j;
-    fe             delta = fe_load(L, rec->delta), q_star, a0;
+    soft_qs_work *wk = work;
+    qs           *qp = &wk->q;
+    unsigned      L = p->lambda, lb = p->lambda_bytes, i, j;
+    fe            delta = fe_load(L, rec->delta), q_star, a0;
 
     qs_init(qp, p, 0, chall_2);
     qp->delta_pow[0] = delta;
@@ -1228,7 +1236,7 @@ soft_verify(const faest_params *p, const uint8_t *d, faest_reconstruction *rec,
 
         fe_store(L, k, fe_add(fe_load(L, k), fe_mul_bit(delta, get_bit(d, i))));
     }
-    qs_run(qp, NULL, rec->q, owf_in, owf_out, keys);
+    qs_run(wk, NULL, rec->q, owf_in, owf_out);
     q_star = fe_load(L, rec->q_bar[0]);
     for (j = 1; j < FAEST_D_ZK - 1; j++) {
         q_star = fe_add(q_star, fe_mul(L, fe_load(L, rec->q_bar[j]), qp->delta_pow[j - 1]));

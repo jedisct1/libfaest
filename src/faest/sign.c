@@ -65,7 +65,8 @@ faest_generic_open(const faest_params *p, const faest_implementation *impl, cons
     const uint8_t *kp[FAEST_MAX_MARKED];
     uint32_t       tw[FAEST_MAX_MARKED];
     uint8_t       *revealed = out + p->tau * p->com_length;
-    unsigned       lb = p->lambda_bytes, idx, i, side, level, first = 0, child = 1, reveal_at;
+    const unsigned lb = p->lambda_bytes, leaf_length = p->em ? p->com_length : 4 * lb;
+    unsigned       idx, i, side, level, first = 0, child = 1, reveal_at;
 
     faest_paths_init(p, hidden, &paths);
     memset(out, 0, p->opening_length);
@@ -106,8 +107,7 @@ faest_generic_open(const faest_params *p, const faest_implementation *impl, cons
         kp[i] = keys[idx];
         tw[i] = faest_leaf_tweak(p, i);
     }
-    impl->prg_many(p->lambda, kp, tw, p->tau, iv, &children[0][0], 128,
-                   p->em ? p->com_length : 4 * lb);
+    impl->prg_many(p->lambda, kp, tw, p->tau, iv, &children[0][0], 128, leaf_length);
     for (i = 0; i < p->tau; i++) {
         uint8_t *com = out + i * p->com_length;
 
@@ -118,6 +118,12 @@ faest_generic_open(const faest_params *p, const faest_implementation *impl, cons
         }
     }
     faest_memzero(keys, paths.marked_count * sizeof keys[0]);
+    /*
+     * prg_many leaves copies of its keys on the stack, including compiler spills.
+     * Calling it again with the wiped keys overwrites them, once for each output length used above.
+     */
+    impl->prg_many(p->lambda, kp, tw, p->tau, iv, &children[0][0], 128, 2 * lb);
+    impl->prg_many(p->lambda, kp, tw, p->tau, iv, &children[0][0], 128, leaf_length);
     faest_memzero(children, sizeof children);
 }
 

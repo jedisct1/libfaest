@@ -245,6 +245,8 @@ gfni_matvec10(const uint64_t *A, const unsigned no, const unsigned ng, const uin
             }
         }
     }
+    faest_memzero(xl, sizeof xl);
+    faest_memzero(xh, sizeof xh);
 }
 
 static FAEST_ALWAYS_INLINE void
@@ -275,25 +277,18 @@ fast_masks_tags(const unsigned lambda, const faest_params *p,
                 const uint64_t gates[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT)],
                 uint8_t        out[FAEST_N_MASK][FAEST_MAX_LAMBDA_BYTES])
 {
-    uint8_t  r[FAEST_N_MASK][32], g[FAEST_N_MASK][WORDS(FAEST_MAX_N_MULT) * 8];
     uint8_t  t[FAEST_N_MASK][FAEST_MAX_LAMBDA_BYTES];
     unsigned m, j;
 
-    for (m = 0; m < FAEST_N_MASK; m++) {
-        for (j = 0; j < 4; j++) {
-            store64_le(r[m] + 8 * j, residues[m][j]);
-        }
-        for (j = 0; j < WORDS(FAEST_MAX_N_MULT); j++) {
-            store64_le(g[m] + 8 * j, gates[m][j]);
-        }
-    }
-    gfni_matvec10(p->tables->w_tree_gfni, lambda / 8, (p->delta_bits + 7) / 8, &r[0][0], 32,
-                  &out[0][0], FAEST_MAX_LAMBDA_BYTES);
-    gfni_matvec10(p->tables->w_gate_gfni, lambda / 8, p->n_mult_bytes, &g[0][0], sizeof g[0],
-                  &t[0][0], FAEST_MAX_LAMBDA_BYTES);
+    gfni_matvec10(p->tables->w_tree_gfni, lambda / 8, (p->delta_bits + 7) / 8,
+                  (const uint8_t *) residues, sizeof residues[0], &out[0][0],
+                  FAEST_MAX_LAMBDA_BYTES);
+    gfni_matvec10(p->tables->w_gate_gfni, lambda / 8, p->n_mult_bytes, (const uint8_t *) gates,
+                  sizeof gates[0], &t[0][0], FAEST_MAX_LAMBDA_BYTES);
     for (m = 0; m < FAEST_N_MASK; m++) {
         for (j = 0; j < lambda / 8; j++) {
             out[m][j] ^= t[m][j];
         }
     }
+    faest_memzero(t, sizeof t);
 }
