@@ -38,7 +38,6 @@ faest_generic_keypair(const faest_params *p, uint8_t *pk, uint8_t *sk, const uin
     static const char label[] = "FAEST key generation";
     faest_hash_state  h;
     uint8_t          *key = sk + p->owf_input_length;
-    int               ret;
 
     faest_hash_init(&h, 256);
     faest_hash_update(&h, (const uint8_t *) label, sizeof label - 1);
@@ -50,11 +49,10 @@ faest_generic_keypair(const faest_params *p, uint8_t *pk, uint8_t *sk, const uin
     } while (!key_is_valid(key));
     faest_hash_squeeze(&h, sk, p->owf_input_length);
     faest_memzero(&h, sizeof h);
-    ret = faest_generic_pk(p, pk, sk);
-    return ret;
+    return faest_generic_pk(p, pk, sk);
 }
 
-static void
+static FAEST_NOINLINE void /* inlining it would add its 35 KB of buffers to the whole signing call */
 faest_generic_open(const faest_params *p, const faest_implementation *impl, const uint8_t *root,
                    const uint8_t iv[16], const uint8_t *leaf_hash_key, const uint16_t *hidden,
                    uint8_t *out)
