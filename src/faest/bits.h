@@ -117,6 +117,20 @@ even_bits64(uint64_t x)
     return (uint32_t) x;
 }
 
+/* Inserts a zero after each bit. */
+static inline uint64_t
+spread_bits32(uint32_t v)
+{
+    uint64_t x = v;
+
+    x = (x | (x << 16)) & 0x0000ffff0000ffffULL;
+    x = (x | (x << 8)) & 0x00ff00ff00ff00ffULL;
+    x = (x | (x << 4)) & 0x0f0f0f0f0f0f0f0fULL;
+    x = (x | (x << 2)) & 0x3333333333333333ULL;
+    x = (x | (x << 1)) & 0x5555555555555555ULL;
+    return x;
+}
+
 static inline void
 transpose64(uint64_t a[64])
 {

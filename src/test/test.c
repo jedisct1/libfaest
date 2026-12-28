@@ -371,17 +371,18 @@ test_api(void)
           "keypair");
     CHECK(faest128f_sk_to_pk(pk2, sk) == 0 && memcmp(pk, pk2, faest128f_PUBLICKEYBYTES) == 0,
           "sk_to_pk");
-    CHECK(faest128f_sign(sig1, msg, sizeof msg, sk, NULL) == 0, "sign");
-    CHECK(faest128f_verify(sig1, msg, sizeof msg, pk) == 0, "verify");
+    CHECK(faest128f_sign(sig1, msg, sizeof msg, sk, NULL) == 0 &&
+              faest128f_verify(sig1, msg, sizeof msg, pk) == 0,
+          "signature");
     CHECK(faest128f_verify(sig1, msg, sizeof msg - 1, pk) != 0,
           "a signature verifies for another message");
     CHECK(faest128f_sign(sig2, msg, sizeof msg, sk, NULL) == 0 &&
               memcmp(sig1, sig2, sizeof sig1) == 0,
           "signatures without noise are not deterministic");
     CHECK(faest128f_sign(sig2, msg, sizeof msg, sk, noise) == 0 &&
-              memcmp(sig1, sig2, sizeof sig1) != 0,
-          "the noise changes nothing");
-    CHECK(faest128f_verify(sig2, msg, sizeof msg, pk) == 0, "hedged signature");
+              memcmp(sig1, sig2, sizeof sig1) != 0 &&
+              faest128f_verify(sig2, msg, sizeof msg, pk) == 0,
+          "signature with noise");
 
     CHECK(faest128f_sign_init(&st, sk) == 0, "sign_init");
     faest128f_sign_update(&st, msg, 5);

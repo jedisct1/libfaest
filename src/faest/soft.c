@@ -139,14 +139,19 @@ soft_field_mul(unsigned lambda, uint8_t *r, const uint8_t *a, const uint8_t *b)
 static void
 leaf_hash(unsigned lambda, const uint64_t *uhash, const uint8_t *x, uint8_t *out)
 {
-    unsigned n = lambda / 64, i;
-    uint64_t sd[4], p[16];
+    unsigned n     = lambda / 64, i, j;
+    fe       sd    = fe_load(lambda, x);
+    uint64_t p[16] = { 0 };
 
-    for (i = 0; i < n; i++) {
-        sd[i] = load64_le(x + 8 * i);
+    for (i = 0; i < 3 * n; i += n) {
+        uint64_t t[8];
+
+        gf_mul_poly(t, sd.l, uhash + i, n);
+        for (j = 0; j < 2 * n; j++) {
+            p[i + j] ^= t[j];
+        }
     }
-    gf_mul_poly(p, sd, n, uhash, 3 * n);
-    gf_reduce_limbs(p, 3 * n, n, gf_modulus(3 * lambda));
+    gf_reduce_limbs(p, 3 * n, n);
     for (i = 0; i < 3 * n; i++) {
         store64_le(out + 8 * i, p[i] ^ load64_le(x + lambda / 8 + 8 * i));
     }
@@ -528,34 +533,39 @@ soft_reconstruct(const faest_params *p, const uint8_t iv[16], const uint8_t *cha
 }
 
 static void
+vole_hash_update(unsigned L, fe y[5], const fe z[4], uint64_t z4, fe x)
+{
+    unsigned k;
+
+    for (k = 0; k < 4; k++) {
+        y[k] = fe_add(fe_mul(L, y[k], z[k]), x);
+    }
+    y[4] = fe_add(fe_mul_u64(L, y[4], z4), x);
+}
+
+static void
 soft_vole_hash(const faest_params *p, const uint8_t *chall_1, const uint8_t *bits,
                const uint8_t *rows, const uint8_t masks[FAEST_N_MASK][FAEST_MAX_LAMBDA_BYTES],
                uint8_t *out)
 {
-    unsigned L = p->lambda, lb = p->lambda_bytes, i, k, j;
-    fe       r[4], z[5], y[5];
+    unsigned L = p->lambda, lb = p->lambda_bytes, i;
+    fe       r[4], z[4], y[5];
+    uint64_t z4 = load64_le(chall_1 + 8 * lb);
 
     for (i = 0; i < 4; i++) {
         r[i] = fe_load(L, chall_1 + i * lb);
         z[i] = fe_load(L, chall_1 + (4 + i) * lb);
     }
-    z[4] = fe_from_u64(load64_le(chall_1 + 8 * lb));
-    for (k = 0; k < 5; k++) {
-        y[k] = fe_zero();
+    for (i = 0; i < 5; i++) {
+        y[i] = fe_zero();
     }
     for (i = 0; i < p->ell; i++) {
         fe x = bits != NULL ? fe_from_u64(get_bit(bits, i)) : fe_load(L, rows + (size_t) i * lb);
 
-        for (k = 0; k < 5; k++) {
-            y[k] = fe_add(fe_mul(L, y[k], z[k]), x);
-        }
+        vole_hash_update(L, y, z, z4, x);
     }
-    for (j = 0; j < FAEST_D_ZK - 1; j++) {
-        fe x = fe_load(L, masks[j]);
-
-        for (k = 0; k < 5; k++) {
-            y[k] = fe_add(fe_mul(L, y[k], z[k]), x);
-        }
+    for (i = 0; i < FAEST_D_ZK - 1; i++) {
+        vole_hash_update(L, y, z, z4, fe_load(L, masks[i]));
     }
     for (i = 0; i < 4; i++) {
         fe h =
@@ -571,7 +581,8 @@ typedef struct qs {
     const faest_params *p;
     unsigned            L;
     int                 proving;
-    fe                  r0, r1, z[2];
+    fe                  r0, r1, z0;
+    uint64_t            z1;
     unsigned            streams;
     fe                  h[MAX_STREAMS][2];
     fe                  delta_pow[FAEST_D_ZK];
@@ -639,8 +650,8 @@ qs_init(qs *q, const faest_params *p, int proving, const uint8_t *seed)
     q->streams  = proving ? FAEST_D_ZK : 1;
     q->r0       = fe_load(L, seed);
     q->r1       = fe_load(L, seed + lb);
-    q->z[0]     = fe_load(L, seed + 2 * lb);
-    q->z[1]     = fe_from_u64(load64_le(seed + 3 * lb));
+    q->z0       = fe_load(L, seed + 2 * lb);
+    q->z1       = load64_le(seed + 3 * lb);
     q->alpha[0] = fe_from_hex(L, alpha_hex[L / 64 - 2]);
     for (i = 1; i < 7; i++) {
         q->alpha[i] = fe_mul(L, q->alpha[i - 1], q->alpha[0]);
@@ -668,14 +679,19 @@ qs_init(qs *q, const faest_params *p, int proving, const uint8_t *seed)
 }
 
 static void
+qs_hash_update(const qs *q, fe h[2], fe v)
+{
+    h[0] = fe_add(fe_mul(q->L, h[0], q->z0), v);
+    h[1] = fe_add(fe_mul_u64(q->L, h[1], q->z1), v);
+}
+
+static void
 qs_update(qs *q, const fe *v)
 {
-    unsigned s, k;
+    unsigned s;
 
     for (s = 0; s < q->streams; s++) {
-        for (k = 0; k < 2; k++) {
-            q->h[s][k] = fe_add(fe_mul(q->L, q->h[s][k], q->z[k]), v[s]);
-        }
+        qs_hash_update(q, q->h[s], v[s]);
     }
 }
 
@@ -1094,10 +1110,8 @@ qs_run(soft_qs_work *wk, const uint8_t *w_bytes, const uint8_t *tags, const uint
     for (i = 0; i < p->ell; i++) {
         fe t = fe_load(L, tags + (size_t) i * lb);
 
-        for (k = 0; k < 2; k++) {
-            plain[k]   = fe_add(fe_mul(L, plain[k], q->z[k]), t);
-            squared[k] = fe_add(fe_mul(L, squared[k], q->z[k]), fe_sq(L, t));
-        }
+        qs_hash_update(q, plain, t);
+        qs_hash_update(q, squared, fe_sq(L, t));
     }
     if (q->proving) {
         q->h[FAEST_D_ZK - 2][0] = squared[0], q->h[FAEST_D_ZK - 2][1] = squared[1];
